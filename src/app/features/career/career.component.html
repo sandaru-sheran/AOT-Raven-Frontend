@@ -1,0 +1,23 @@
+    <section class="workspace-card"><p class="workspace-eyebrow">CAREER_SHEET / VERIFIED ONLY</p><h1 class="workspace-title">Career Sheet</h1>
+      <p class="warning">UNVERIFIED BASELINE (Level 1 — Locked) is not job readiness and is not published.</p>
+      <div class="actions"><button type="button" (click)="organization.set('tier')">By Skill Tier Grid</button><button type="button" (click)="organization.set('path')">By Path &amp; Progression</button></div>
+      <p>Local outbox preparation does not confirm remote Portfolio delivery.</p></section>
+    @if (loading()) { <p role="status">Loading verified skills…</p> }
+    @if (error()) { <p role="alert" class="error">{{ error() }} <button (click)="load()">Retry</button></p> }
+    @if (!loading() && !error() && skills().length === 0) { <p class="workspace-card">No verified skills yet.</p> }
+    @if (organization() === 'tier') {
+      @for (tier of [['ARCHITECT', 'T4'], ['ADVANCED', 'T3'], ['INTERMEDIATE', 'T2'], ['BASIC', 'T1']]; track tier[0]) {
+        <section class="workspace-card"><h2 class="workspace-heading">{{ tier[1] }} · {{ tier[0] }}</h2>
+          <ul class="list">@for (skill of grouped(tier[0]); track skill.id) {
+            <li [style.border-left-color]="'rgb(var(--tier-' + tier[0].toLowerCase() + '-rgb))'"><span class="success">VERIFIED</span> · [T{{ skill.weight || '1' }} · {{ skill.grade || tier[0] }}] {{ skill.skillName }} · {{ skill.path }} @if (skill.clearanceQuality === 'FLAWLESS') { <span>[★ FLAWLESS]</span> }</li>
+          } @empty { <li class="muted">No verified skills in this tier.</li> }</ul>
+        </section>
+      }
+    } @else {
+      <ul class="list workspace-card">@for (skill of skills(); track skill.id) {
+        <li><span class="success">VERIFIED</span> · {{ skill.path }} ──► {{ skill.skillName }} [T{{ skill.weight || 1 }}] · {{ skill.verifiedAt || 'Date unavailable' }}</li>
+      }</ul>
+    }
+    <section class="workspace-card"><h2 class="workspace-heading">Local Portfolio queue</h2><p>No remote Portfolio application is configured.</p>
+      @for (event of syncStatuses(); track event.id) { <p>{{ event.eventType }} · {{ event.state }} · attempts {{ event.attemptCount }} · next {{ event.nextAttemptAt }}</p> }
+    </section>

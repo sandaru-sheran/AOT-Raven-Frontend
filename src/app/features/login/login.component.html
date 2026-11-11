@@ -1,0 +1,104 @@
+
+    <div class="term-login-screen" (click)="focusInput()">
+      <!-- Settings Toggle Button -->
+      <button
+        *ngIf="settingsUnlocked()"
+        type="button"
+        class="settings-btn"
+        (click)="settingsOpen.set(!settingsOpen()); $event.stopPropagation()">
+        [ ⚙ ]
+      </button>
+
+      <!-- Settings Drawer -->
+      <div *ngIf="settingsOpen()" class="settings-drawer workspace-card" (click)="$event.stopPropagation()">
+        <div class="settings-title">TERMINAL_CONFIG</div>
+        <label>SCREEN_THEME</label>
+        <select [ngModel]="layout()" (ngModelChange)="setLayout($event)">
+          <option value="raven">1. Ascendant (ASCII title)</option>
+          <option value="classic">2. Original (Box diagnostics)</option>
+          <option value="minimal">3. Terminal only (CLI)</option>
+          <option value="landing">4. Landing (Raven)</option>
+        </select>
+
+        <label>COLOUR_PALETTE</label>
+        <select [ngModel]="palette()" (ngModelChange)="applyPalette($event)">
+          <option value="raven">Raven Roles</option>
+          <option value="original">Original Cyan</option>
+          <option value="phosphor">Phosphor</option>
+          <option value="matrix">Matrix Classic</option>
+          <option value="crimson">Crimson Blood</option>
+          <option value="ice">Ice Breaker</option>
+        </select>
+        <button type="button" class="close-btn" (click)="settingsOpen.set(false)">APPLY & CLOSE</button>
+      </div>
+
+      <div class="term-container w-full max-w-5xl mx-auto">
+        
+        <!-- 1. RAVEN IMAGE: Outside the workspace so it can scroll away -->
+        <div *ngIf="layout() === 'landing'" class="grid-bg pt-8 pb-4">
+          <img src="assets/raven_landing.png" alt="Raven" class="mx-auto block w-48 max-w-full">
+        </div>
+
+        <!-- 2. WORKSPACE: Locks to the screen height -->
+        <div class="terminal-workspace sticky top-0 flex flex-col max-h-[100dvh] w-full pb-4 z-10">
+          
+          <!-- GREEN BAR & ASCII -->
+          <header *ngIf="layout() === 'landing'" class="shrink-0 px-4 sm:px-8">
+            <hr class="border-cyber-green opacity-70 shadow-[0_0_8px_rgb(var(--prompt-rgb))]">
+            <pre class="landing-ascii-title my-6 mx-auto w-fit text-left" role="img" [attr.aria-label]="titleConfig().titleText">{{ landingBanner }}</pre>
+            <div class="flex flex-wrap justify-center gap-x-16 gap-y-2 font-mono text-cyber-green text-lg tracking-widest mt-2">
+              <span>{{ titleConfig().titleSub }}</span>
+              <span>[ ELITE HACKER COLLECTIVE ]</span>
+            </div>
+            <div class="mt-6 max-w-2xl text-left font-mono">
+              <p class="mb-4 text-cyber-green">01 / SYSTEM_MISSION</p>
+              <h3 class="mb-4 text-xl">Build the engineer you want to become.</h3>
+              <p>Self-study across AI, Cyber Security, Networking, Software Engineering, and the technical Paths you build next. Study deeply. Prove your skills. Make every level count.</p>
+            </div>
+          </header>
+
+          <header *ngIf="layout() !== 'landing' && layout() !== 'minimal'" class="title-block shrink-0 px-4 sm:px-8">
+            <pre *ngIf="layout() === 'raven'" class="ascii-title">{{ asciiBanner }}</pre>
+            <h1 *ngIf="layout() === 'classic' || titleStyle() === 'logo' || titleStyle() === 'text'"
+                id="title-text" class="classic-title" [style.font-size]="titleConfig().titleFontSize">{{ titleConfig().titleText }}</h1>
+            <h2 *ngIf="titleStyle() !== 'text'" id="title-sub" class="title-sub">{{ titleConfig().titleSub }}</h2>
+          </header>
+
+          <!-- 3. HISTORY LIST: Scrolls internally -->
+          <div #historyList class="history-list overflow-y-auto min-h-0 px-4 sm:px-8 mt-4 custom-scrollbar">
+            <div *ngFor="let line of history()" class="history-line" [ngClass]="'t-' + line.type">
+              <ng-container *ngIf="!line.tag">
+                <ng-container *ngIf="line.prompt">
+                  <span class="t-prompt">{{ line.prompt }}</span>
+                  <span class="t-in"> {{ line.text }}</span>
+                </ng-container>
+                <ng-container *ngIf="!line.prompt">{{ line.text }}</ng-container>
+              </ng-container>
+
+              <div *ngIf="line.tag" class="flex w-full items-baseline text-sm sm:text-base">
+                <span class="whitespace-pre font-bold mr-2" [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-warn': line.type === 'warn'}">{{ line.tag }}</span>
+                <span [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-warn': line.type === 'warn'}">{{ line.message }}</span>
+                <span class="flex-1 mx-2 border-b border-dotted opacity-50 relative -top-1" [style.border-color]="'rgb(var(--sys-rgb))'"></span>
+                <span class="font-bold" [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-warn': line.type === 'warn'}">{{ line.value }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. INPUT ROW -->
+          <div *ngIf="!booting()" class="input-row shrink-0 px-4 sm:px-8 mt-2 mb-4">
+            <span class="t-prompt">{{ promptPrefix() }}</span>
+            <input
+              #cliInput
+              [type]="isPasswordInput() ? 'password' : 'text'"
+              [(ngModel)]="currentCommand"
+              [disabled]="busy()"
+              (keydown)="onInputKeyDown($event)"
+              (keydown.enter)="onEnter()"
+              autocomplete="off"
+              spellcheck="false"
+              class="cli-input" />
+          </div>
+
+        </div>
+      </div>
+    </div>

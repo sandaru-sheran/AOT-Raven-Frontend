@@ -1,0 +1,5 @@
+.ambush { min-height: 100dvh; display: grid; align-content: center; gap: 1rem; padding: 2rem; color: rgb(var(--font-color-rgb)); font-family: var(--terminal-font-family); }
+.ambush h1 { color: rgb(var(--c-err-rgb)); font-size: clamp(1rem, 3vw, 2rem); }
+.target, .timer { color: rgb(var(--c-warn-rgb)); }
+.timer { font-size: 4rem; }
+textarea { width: 100%; background: transparent; color: rgb(var(--output-font-color-rgb)); border: 1px solid rgb(var(--border-rgb)); }

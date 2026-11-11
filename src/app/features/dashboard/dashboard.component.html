@@ -1,0 +1,168 @@
+<!-- System Overview / Mission Card -->
+<section class="workspace-card !px-0 !py-0">
+  <div class="py-5 px-4 pb-2">
+    <p class="workspace-eyebrow">SYSTEM_OVERVIEW / LEVEL 1</p>
+    <div class="mb-[14px]">
+      <h1 class="workspace-title tracking-[0.01em]">Mission control</h1>
+    </div>
+    <p class="m-0 mt-3 max-w-[680px] text-[11px] leading-[1.8] text-[#00a744]">
+      <strong class="text-[#00ed5b]">UNVERIFIED BASELINE</strong> (Level 1 — Locked). Only server-verified Career Sheet skills count toward readiness.
+    </p>
+  </div>
+</section>
+
+@if (loading()) { <p role="status" class="text-[#176d3c] text-xs">Loading verified progress…</p> }
+@if (error()) { <p class="text-red-400 text-sm" role="alert">{{ error() }} <button type="button" class="text-[#00f35b] underline bg-transparent border-0 p-0 cursor-pointer outline-none focus:outline-none focus:ring-0" (click)="load()">Retry</button></p> }
+
+@if (!loading() && !error()) {
+  <!-- Key Figures Grid -->
+  <div class="grid grid-cols-4 gap-[18px] mb-[26px] md:grid-cols-2 sm:grid-cols-1 mt-[26px]">
+
+    <!-- Verified Skills -->
+    <section class="workspace-card workspace-card--compact workspace-card--interactive !px-0 !py-0">
+      <div class="pt-5 px-4 pb-2 pl-[18px]">
+        <h3 class="m-0 mb-[18px] text-[14px] font-normal text-white">Verified skills</h3>
+        <p class="m-0 min-h-[28px] mb-3 text-[26px] leading-none text-[#00e85a]">{{ skills().length }}</p>
+        <p class="m-0 text-[9px] leading-[1.55] uppercase text-[#16743b]">Server verified only</p>
+      </div>
+    </section>
+
+    <!-- Subjects -->
+    <section class="workspace-card workspace-card--compact workspace-card--interactive workspace-card--cyan !px-0 !py-0">
+      <div class="pt-5 px-4 pb-2 pl-[18px]">
+        <h3 class="m-0 mb-[18px] text-[14px] font-normal text-white">Subjects</h3>
+        <p class="m-0 min-h-[28px] mb-3 text-[26px] leading-none text-[#18b9ff]">{{ subjects().length }}</p>
+        <p class="m-0 text-[9px] leading-[1.55] uppercase text-[#16743b]">Owned library</p>
+      </div>
+    </section>
+
+    <!-- Access Tokens -->
+    <section class="workspace-card workspace-card--compact workspace-card--interactive !px-0 !py-0">
+      <div class="pt-5 px-4 pb-2 pl-[18px]">
+        <h3 class="m-0 mb-[18px] text-[14px] font-normal text-white">Access tokens</h3>
+        <p class="m-0 min-h-[28px] mb-3 text-[12px] leading-none text-[#00e85a]">[NOT AVAILABLE]</p>
+        <p class="m-0 text-[9px] leading-[1.55] uppercase text-[#16743b]">No telemetry endpoint</p>
+      </div>
+    </section>
+
+    <!-- Safety Floor -->
+    <section class="workspace-card workspace-card--compact workspace-card--interactive workspace-card--warning !px-0 !py-0">
+      <div class="pt-5 px-4 pb-2 pl-[18px]">
+        <h3 class="m-0 mb-[18px] text-[14px] font-normal text-white">Safety floor</h3>
+        <p class="m-0 min-h-[28px] mb-3 text-[12px] leading-none text-[#ffe100]">{{ skills().length ? '[NOT CHECKED]' : '[LOCKED]' }}</p>
+        <p class="m-0 text-[9px] leading-[1.55] uppercase text-[#16743b]">{{ skills().length ? 'Never estimated' : 'Verify at least 1 skill to unlock market check' }}</p>
+      </div>
+    </section>
+
+  </div>
+}
+
+<!-- Path Matrix Card -->
+<section class="workspace-card workspace-card--interactive !px-0 !py-0">
+  <div class="pt-5 px-4 pb-4">
+    <div class="mb-[14px]">
+      <h2 class="m-0 w-full text-[22px] font-semibold text-white">
+        <button class="w-full flex items-center border-0 py-[2px] px-0 bg-transparent text-white text-left cursor-pointer outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00f35b] focus-visible:outline-offset-4"
+                type="button"
+                (click)="toggle(pathMatrixExpanded)"
+                [attr.aria-expanded]="pathMatrixExpanded()"
+                [attr.aria-controls]="'matrix-content'">
+          <span class="inline-block origin-center transition-transform duration-200 text-white text-[28px] font-bold leading-none mr-3"
+                [class.rotate-90]="pathMatrixExpanded()"
+                aria-hidden="true">&gt;</span>
+          Learning Paths
+        </button>
+      </h2>
+    </div>
+
+    <div id="matrix-content"
+         class="grid transition-[grid-template-rows,opacity] duration-[220ms] ease-in-out"
+         [class.grid-rows-[1fr]]="pathMatrixExpanded()"
+         [class.opacity-100]="pathMatrixExpanded()"
+         [class.grid-rows-[0fr]]="!pathMatrixExpanded()"
+         [class.opacity-0]="!pathMatrixExpanded()"
+         [attr.data-open]="pathMatrixExpanded()"
+         aria-hidden="{{ !pathMatrixExpanded() }}">
+      <div class="min-h-0 overflow-hidden">
+        @if (!loading() && !error()) {
+          <p class="m-0 mb-3 text-[11px] text-[#168a45]">
+            Weighted verified progress: <strong class="text-white">{{ progress().percent }}%</strong>
+            ({{ progress().clearedWeight }}/{{ progress().totalWeight }} pts · {{ progress().clearedSections }}/{{ progress().totalSections }} sections · {{ progress().clearedSemiFinals }}/{{ progress().totalSemiFinals }} semi-finals)
+          </p>
+          <div class="flex items-center gap-2 text-[11px] text-[#178945] mb-4"
+               role="progressbar"
+               aria-label="Weighted verified progress"
+               [attr.aria-valuemin]="0"
+               [attr.aria-valuemax]="100"
+               [attr.aria-valuenow]="progress().percent">
+            <div class="w-[min(340px,75%)] h-[12px] border-t border-dotted border-[#166b3b] border-l border-solid"></div>
+            <span>{{ progress().percent }}%</span>
+          </div>
+
+          @if (paths().length === 0) { <p class="text-xs text-[#176d3c]">No Paths returned by the server.</p> }
+
+          <div class="mt-4">
+            @for (path of paths(); track path.id) {
+              <div class="grid grid-cols-[26px_1fr_auto] items-center min-h-[40px] text-[11px] text-[#158d46]">
+                <span class="text-[11px]">{{ pathIndex($index) }}</span>
+                <a routerLink="/subjects"
+                   class="w-fit text-[#14c8ff] hover:text-white transition-colors outline-none focus:outline-none">
+                  {{ path.displayName }} <span class="text-[#158d46]">/{{ path.code }}</span>
+                </a>
+                <span class="text-[11px] text-[#158d46]">{{ count(path) }} verified skills</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Evidence Queue Card -->
+<section class="workspace-card workspace-card--interactive !px-0 !py-0">
+  <div class="pt-5 px-4 pb-4">
+    <div class="mb-[14px]">
+      <h2 class="m-0 w-full text-[22px] font-semibold text-white">
+        <button class="w-full flex items-center border-0 py-[2px] px-0 bg-transparent text-white text-left cursor-pointer outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00f35b] focus-visible:outline-offset-4"
+                type="button"
+                (click)="toggle(evidenceQueueExpanded)"
+                [attr.aria-expanded]="evidenceQueueExpanded()"
+                [attr.aria-controls]="'evidence-content'">
+          <span class="inline-block origin-center transition-transform duration-200 text-white text-[28px] font-bold leading-none mr-3"
+                [class.rotate-90]="evidenceQueueExpanded()"
+                aria-hidden="true">&gt;</span>
+          Evidence queue
+        </button>
+      </h2>
+    </div>
+
+    <div id="evidence-content"
+         class="grid transition-[grid-template-rows,opacity] duration-[220ms] ease-in-out"
+         [class.grid-rows-[1fr]]="evidenceQueueExpanded()"
+         [class.opacity-100]="evidenceQueueExpanded()"
+         [class.grid-rows-[0fr]]="!evidenceQueueExpanded()"
+         [class.opacity-0]="!evidenceQueueExpanded()"
+         [attr.data-open]="evidenceQueueExpanded()"
+         aria-hidden="{{ !evidenceQueueExpanded() }}">
+      <div class="min-h-0 overflow-hidden">
+        <p class="m-0 text-[10px] text-[#135b33]">[EVIDENCE ITEMS APPEAR HERE]</p>
+        @if (!loading() && !error()) {
+          <p class="text-sm text-amber-300/80 mt-2">
+            Due encounters: {{ encounters().length }}
+            <a routerLink="/encounters"
+               class="text-[#14c8ff] hover:text-white transition-colors outline-none focus:outline-none">
+              Review encounters
+            </a>
+          </p>
+          <p class="mt-1">
+            <a routerLink="/career-sheet"
+               class="text-[#14c8ff] hover:text-white transition-colors outline-none focus:outline-none">
+              Inspect verified Career Sheet
+            </a>
+          </p>
+        }
+      </div>
+    </div>
+  </div>
+</section>

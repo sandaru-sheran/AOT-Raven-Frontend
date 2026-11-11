@@ -1,0 +1,10 @@
+    <section class="workspace-card"><p class="workspace-eyebrow">ENCOUNTERS / 14-DAY CADENCE</p><h1 class="workspace-title">Due encounters</h1>
+      <p class="workspace-copy">BLOCK and SNOOZE do not delete clearance or consume Access Tokens.</p></section>
+    @if (loading()) { <p role="status">Loading due encounters…</p> }
+    @if (error()) { <p role="alert" class="error">{{ error() }} <button (click)="load()">Retry</button></p> }
+    @if (!loading() && !error() && encounters().length === 0) { <p class="workspace-card">No encounters due.</p> }
+    <ul class="list workspace-card">@for (encounter of encounters(); track encounter.id) {
+      <li>{{ encounter.skillName }} · {{ encounter.dueAt }} · {{ encounter.state }}
+        <div class="actions"><button [disabled]="busy()" (click)="change(encounter.id, 'BLOCKED')">Block</button>
+          <button [disabled]="busy()" (click)="change(encounter.id, 'SNOOZED')">Snooze</button></div></li>
+    }</ul>

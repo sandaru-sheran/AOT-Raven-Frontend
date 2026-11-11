@@ -1,0 +1,13 @@
+    <main class="ambush workspace-card workspace-card--warning">
+      <h1>[ /!\ LIVE TELEMETRY AMBUSH DETECTED // SYSTEM NAVIGATION LOCKED /!\ ]</h1>
+      @if (encounter(); as target) {
+        <p class="target">TARGET: {{ target.skillName }}</p>
+        <p class="timer">{{ minutes() }}:{{ seconds() }}</p>
+        <p>[ {{ attemptsLeft() }} / 2 ATTEMPTS ]</p>
+        <button type="button" (click)="copyPrompt()">[ 📋 COPY AMBUSH PROMPT PACK (24i) ]</button>
+        <textarea [(ngModel)]="chatLog" rows="12" placeholder="Paste the complete chatbot history and ENCOUNTER RESULT:"></textarea>
+        <button type="button" [disabled]="busy() || !chatLog.trim()" (click)="submit()">[ 📥 PASTE CHAT HISTORY &amp; ENCOUNTER RESULT ]</button>
+      } @else { <p>Loading live telemetry…</p> }
+      @if (message()) { <p role="status">{{ message() }}</p> }
+      @if (error()) { <p role="alert">{{ error() }}</p> }
+    </main>

@@ -1,0 +1,22 @@
+    <section class="workspace-card"><p class="workspace-eyebrow">JOB_CHECK / SOURCE-BOUND</p><h1 class="workspace-title">Safety Floor</h1>
+      <p class="workspace-copy">Browsing is unavailable. Import a real posting with source and date. Salaries are never estimated or averaged. Automatic checks have a seven-day cooldown.</p></section>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (loading()) { <p role="status">Loading latest Job Check…</p> }
+    <section class="workspace-card"><h2 class="workspace-heading">Checked posting</h2>
+      <form class="stack" (ngSubmit)="check()">
+        <label>Job title <input name="title" required maxlength="200" [(ngModel)]="posting.title"></label>
+        <label>Company <input name="company" maxlength="200" [(ngModel)]="posting.company"></label>
+        <label>Public source URL <input name="url" type="url" required maxlength="2048" [(ngModel)]="posting.sourceUrl"></label>
+        <label>Source date <input name="date" type="date" required [(ngModel)]="posting.sourceDate"></label>
+        <label>Confidence (0–1) <input name="confidence" type="number" min="0" max="1" step="0.01" required [(ngModel)]="posting.confidence"></label>
+        <label>Explicit salary (optional) <input name="salary" type="number" min="0" [(ngModel)]="posting.explicitSalary"></label>
+        <label>Currency (if salary given) <input name="currency" maxlength="3" [(ngModel)]="posting.currency"></label>
+        <label>Salary period (if salary given) <select name="period" [(ngModel)]="posting.salaryPeriod"><option [ngValue]="null">Unspecified</option><option value="YEAR">Year</option><option value="MONTH">Month</option><option value="WEEK">Week</option><option value="DAY">Day</option></select></label>
+        <label>Required skills <textarea name="skills" rows="3" maxlength="2000" [(ngModel)]="posting.requiredSkills"></textarea></label>
+        <label><input name="manual" type="checkbox" [(ngModel)]="manualOverride"> Explicit manual override of seven-day cooldown</label>
+        <button [disabled]="busy() || !posting.title.trim() || !posting.sourceUrl.trim() || !posting.sourceDate">{{ busy() ? 'Checking…' : 'Run Job Check' }}</button>
+      </form></section>
+    @if (result(); as value) { <section class="workspace-card" role="status"><h2 class="workspace-heading">{{ value.status }}</h2>
+      <p>Postings: {{ value.postingCount }} · Source date: {{ value.sourceDate || 'Unavailable' }} · Confidence: {{ value.confidence ?? 'Unavailable' }}</p>
+      <p>Lowest explicit salary: {{ value.lowestSalary || 'Unavailable (no explicit salary)' }}</p>
+      <p>Checked at: {{ value.checkedAt }} · {{ value.manualOverride ? 'MANUAL OVERRIDE' : 'AUTOMATIC' }}</p></section> }

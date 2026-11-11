@@ -1,0 +1,123 @@
+<section class="workspace-card">
+  <p class="workspace-eyebrow">BUILDER / BYOC</p>
+  <h1 class="workspace-title">Builder workspace</h1>
+  <p class="workspace-copy">Draft IT-first curriculum metadata, copy prompts into an external chatbot, paste JSON back for preview, and import only when backend endpoints exist.</p>
+  <p class="text-[12px] text-amber-300">Exports and previews do not save to the Library. Missing import routes are reported as pending backend support.</p>
+</section>
+
+@if (status()) { <p role="status" class="text-[#00f35b] text-[12px]">{{ status() }}</p> }
+@if (error()) { <p role="alert" class="text-[rgb(var(--err-rgb))] text-[12px]">{{ error() }}</p> }
+
+<section class="workspace-card workspace-card--cyan">
+  <h2 class="workspace-heading">Path focus template</h2>
+  <div class="actions">
+    <label>Focus
+      <select name="pathDomain" [ngModel]="path.domain" (ngModelChange)="applyDomain($event)">
+        <option value="IT">IT / Technical</option>
+        <option value="GENERAL">General / Other</option>
+      </select>
+    </label>
+    <label>Topic/context <input name="pathTopic" [(ngModel)]="pathTopic" maxlength="220"></label>
+  </div>
+  <p class="text-[12px] text-[#8bd7a7]">IT templates default to Source Packs, labs, quizzes, boss fights, audio explanation, GitHub proof, semi-finals, certificate metadata, and lore unlocks.</p>
+</section>
+
+<section class="workspace-card">
+  <h2 class="workspace-heading">Path draft</h2>
+  <form class="stack" (ngSubmit)="exportPath()">
+    <label class="col-span-1">Code <input name="pathCode" [(ngModel)]="path.code" required maxlength="32"></label>
+    <label class="col-span-2">Display name <input name="displayName" [(ngModel)]="path.displayName" required maxlength="160"></label>
+    <label class="col-span-full">Description <textarea name="pathDescription" [(ngModel)]="path.description"></textarea></label>
+    <label class="col-span-full">Related certificates (one per line) <textarea name="pathCertificates" [(ngModel)]="pathCertificates"></textarea></label>
+    <fieldset class="col-span-full"><legend>Path capabilities</legend>
+      <div class="actions">
+        @for (capability of allCapabilities; track capability) {
+          <label><input type="checkbox" [checked]="capabilitySelected('path', capability)" (change)="toggleCapability('path', capability, $any($event.target).checked)"> {{ capability }}</label>
+        }
+      </div>
+    </fieldset>
+    <div class="actions col-span-full">
+      <button type="button" (click)="copyPrompt('path')">Copy Path Build Prompt</button>
+      <button type="button" (click)="requestBackendPrompt('path')" [disabled]="loadingAction() === 'prompt-path'">Request Backend Prompt</button>
+      <button [disabled]="!path.code.trim() || !path.displayName.trim()">Export Path JSON</button>
+    </div>
+  </form>
+  @if (pathJson()) { <label class="col-span-full">Path prompt / JSON <textarea readonly [value]="pathJson()" rows="9"></textarea></label> }
+  <div class="stack mt-4">
+    <label class="col-span-full">Paste AI Path JSON <textarea [ngModel]="pathPaste()" (ngModelChange)="pathPaste.set($event)" name="pathPaste" rows="8"></textarea></label>
+    <div class="actions col-span-full"><button type="button" (click)="preview('path')">Preview Path JSON</button><button type="button" (click)="importJson('path')" [disabled]="!pathPaste().trim() || loadingAction() === 'import-path'">Import Path JSON</button></div>
+    @if (pathPreview()) { <label class="col-span-full">Path preview <textarea readonly [value]="pathPreview()" rows="8"></textarea></label> }
+  </div>
+</section>
+
+<section class="workspace-card">
+  <h2 class="workspace-heading">Subject draft</h2>
+  <form class="stack" (ngSubmit)="exportSubject()">
+    <label class="col-span-1">Parent Path code <input name="subjectPathCode" [(ngModel)]="subjectPathCode" required maxlength="32"></label>
+    <label class="col-span-1">Parent Path ID for backend prompt/import <input name="subjectPathId" [(ngModel)]="subjectPathId"></label>
+    <label class="col-span-2">Name <input name="subjectName" [(ngModel)]="subject.name" required maxlength="160"></label>
+    <label class="col-span-full">Description <textarea name="subjectDescription" [(ngModel)]="subject.description"></textarea></label>
+    <label class="col-span-2">Fusion <input name="fusion" [(ngModel)]="subject.fusion" maxlength="160"></label>
+    <label class="col-span-1">Difficulty <input name="difficulty" [(ngModel)]="subject.difficulty" maxlength="32"></label>
+    <label class="col-span-1">Study hours <input name="studyHours" type="number" min="0" max="10000" [(ngModel)]="subject.studyHours"></label>
+    <label class="col-span-1">Path placement <select name="pathPlacement" [(ngModel)]="subject.pathPlacement"><option value="INSIDE">Inside Path</option><option value="OUTSIDE">Outside Path</option></select></label>
+    <label class="col-span-1">Weight <input name="weight" type="number" min="1" required [(ngModel)]="subject.weight"></label>
+    <label class="col-span-1">Order index <input name="subjectOrderIndex" type="number" min="0" required [(ngModel)]="subject.orderIndex"></label>
+    <fieldset class="col-span-full"><legend>Skills</legend>
+      @for (skill of subject.skills; track $index) {
+        <div class="actions"><label>Skill name <input [attr.name]="'skillName' + $index" [ngModel]="skill.name" (ngModelChange)="skill.name = $event" [ngModelOptions]="{ standalone: true }" required></label>
+          <label>Tier <select [attr.name]="'skillTier' + $index" [ngModel]="skill.tier" (ngModelChange)="skill.tier = $event" [ngModelOptions]="{ standalone: true }"><option value="BASIC">Basic</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="ARCHITECT">Architect</option></select></label>
+          <button type="button" (click)="removeSkill($index)">Remove skill</button></div>
+      }
+      <button type="button" (click)="addSkill()">Add skill</button>
+    </fieldset>
+    <fieldset class="col-span-full"><legend>Subject capabilities</legend>
+      <div class="actions">@for (capability of allCapabilities; track capability) { <label><input type="checkbox" [checked]="capabilitySelected('subject', capability)" (change)="toggleCapability('subject', capability, $any($event.target).checked)"> {{ capability }}</label> }</div>
+    </fieldset>
+    <label class="col-span-full">Quiz prompt <textarea name="quizPrompt" [(ngModel)]="subject.quizPrompt"></textarea></label>
+    <label class="col-span-full">Boss fight prompt <textarea name="bossFightPrompt" [(ngModel)]="subject.bossFightPrompt"></textarea></label>
+    <label class="col-span-full">Lore <textarea name="lore" [(ngModel)]="subject.lore"></textarea></label>
+    <label class="col-span-full">Related certificates (one per line) <textarea name="subjectCertificates" [(ngModel)]="subjectCertificates"></textarea></label>
+    <div class="actions col-span-full">
+      <button type="button" (click)="copyPrompt('subject')">Copy Subject Generation Prompt</button>
+      <button type="button" (click)="requestBackendPrompt('subject')" [disabled]="!subjectPathId.trim() || loadingAction() === 'prompt-subject'">Request Backend Prompt</button>
+      <button [disabled]="!subjectPathCode.trim() || !subject.name.trim() || !subjectNumbersValid() || !skillsValid()">Export Subject JSON</button>
+    </div>
+  </form>
+  @if (subjectJson()) { <label class="col-span-full">Subject prompt / JSON <textarea readonly [value]="subjectJson()" rows="12"></textarea></label> }
+  <div class="stack mt-4">
+    <label class="col-span-full">Paste AI Subject JSON array <textarea [ngModel]="subjectPaste()" (ngModelChange)="subjectPaste.set($event)" name="subjectPaste" rows="8"></textarea></label>
+    <div class="actions col-span-full"><button type="button" (click)="preview('subject')">Preview Subjects</button><button type="button" (click)="importJson('subject')" [disabled]="!subjectPathId.trim() || !subjectPaste().trim() || loadingAction() === 'import-subject'">Import Subjects</button></div>
+    @if (subjectPreview()) { <label class="col-span-full">Subject preview <textarea readonly [value]="subjectPreview()" rows="8"></textarea></label> }
+  </div>
+</section>
+
+<section class="workspace-card">
+  <h2 class="workspace-heading">Section draft</h2>
+  <form class="stack" (ngSubmit)="exportSection()">
+    <label class="col-span-1">Parent Subject ID <input name="sectionSubjectId" [(ngModel)]="sectionSubjectId" required></label>
+    <label class="col-span-2">Section name <input name="sectionName" [(ngModel)]="section.sectionName" required maxlength="200"></label>
+    <label class="col-span-2">Skill key <input name="skillKey" [(ngModel)]="section.skillKey" required maxlength="160"></label>
+    <label class="col-span-2">Skill name <input name="skillName" [(ngModel)]="section.skillName" required maxlength="200"></label>
+    <label class="col-span-1">Section order <input name="sectionOrder" type="number" min="1" required [(ngModel)]="section.sectionOrder"></label>
+    <label class="col-span-1">Order index <input name="sectionOrderIndex" type="number" min="0" required [(ngModel)]="section.orderIndex"></label>
+    <label class="col-span-full">Resource URLs (one per line) <textarea name="resourceUrls" [(ngModel)]="resourceUrls"></textarea></label>
+    <label class="col-span-2">Optional skill <input name="optionalSkill" [(ngModel)]="section.optionalSkill"></label>
+    <fieldset class="col-span-full"><legend>Section verification capabilities</legend>
+      <div class="actions">@for (capability of allCapabilities; track capability) { <label><input type="checkbox" [checked]="capabilitySelected('section', capability)" (change)="toggleCapability('section', capability, $any($event.target).checked)"> {{ capability }}</label> }</div>
+      <p class="text-[11px] text-[#16743b]">Lab required: {{ section.labRequired ? 'yes' : 'no' }} · GitHub proof required: {{ section.githubProofRequired ? 'yes' : 'no' }}</p>
+    </fieldset>
+    <div class="actions col-span-full">
+      <button type="button" (click)="copyPrompt('section')">Copy Section Generation Prompt</button>
+      <button type="button" (click)="requestBackendPrompt('section')" [disabled]="!sectionSubjectId.trim() || loadingAction() === 'prompt-section'">Request Backend Prompt</button>
+      <button [disabled]="!sectionSubjectId.trim() || !section.sectionName.trim() || !section.skillKey.trim() || !section.skillName.trim() || !sectionNumbersValid() || !urlsValid()">Export Section JSON</button>
+    </div>
+  </form>
+  @if (!urlsValid()) { <p role="alert" class="error">Each resource must be an HTTP or HTTPS URL.</p> }
+  @if (sectionJson()) { <label class="col-span-full">Section prompt / JSON <textarea readonly [value]="sectionJson()" rows="12"></textarea></label> }
+  <div class="stack mt-4">
+    <label class="col-span-full">Paste AI Section JSON array <textarea [ngModel]="sectionPaste()" (ngModelChange)="sectionPaste.set($event)" name="sectionPaste" rows="8"></textarea></label>
+    <div class="actions col-span-full"><button type="button" (click)="preview('section')">Preview Sections</button><button type="button" (click)="importJson('section')" [disabled]="!sectionSubjectId.trim() || !sectionPaste().trim() || loadingAction() === 'import-section'">Import Sections</button></div>
+    @if (sectionPreview()) { <label class="col-span-full">Section preview <textarea readonly [value]="sectionPreview()" rows="8"></textarea></label> }
+  </div>
+</section>

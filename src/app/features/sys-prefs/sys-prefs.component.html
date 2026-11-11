@@ -1,0 +1,20 @@
+<div class="settings-drawer workspace-card">
+  <h1 class="workspace-title text-[22px]">System Preferences</h1>
+  <div class="workspace-eyebrow">TERMINAL_CONFIG</div>
+
+  <label>SCREEN_THEME</label>
+  <select [ngModel]="themes.layout()" (ngModelChange)="setLayout($event)">
+    @for (layout of layouts; track layout.value) {
+      <option [value]="layout.value">{{ layout.label }}</option>
+    }
+  </select>
+
+  <label>COLOUR_PALETTE</label>
+  <select [ngModel]="themes.preset()" (ngModelChange)="applyPalette($event)">
+    @for (palette of palettes; track palette.value) {
+      <option [value]="palette.value">{{ palette.label }}</option>
+    }
+  </select>
+
+  <button type="button" (click)="close()">APPLY & CLOSE</button>
+</div>

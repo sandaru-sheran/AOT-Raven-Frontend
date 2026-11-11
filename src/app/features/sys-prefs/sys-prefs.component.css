@@ -1,0 +1,33 @@
+.settings-drawer {
+  width: 17rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.settings-title {
+  font-weight: 700;
+  border-bottom: 1px solid rgb(var(--border-rgb));
+  padding-bottom: 0.4rem;
+}
+.settings-drawer select {
+  background: rgb(var(--bg-color-rgb));
+  border: 1px solid rgb(var(--border-rgb));
+  color: rgb(var(--prompt-rgb));
+  padding: 0.35rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+.settings-drawer label {
+  font-family: var(--terminal-font-family);
+  font-size: 0.85rem;
+  color: rgb(var(--sys-rgb));
+}
+.settings-drawer button {
+  background: rgb(var(--bg-color-rgb));
+  border: 1px solid rgb(var(--border-rgb));
+  color: rgb(var(--prompt-rgb));
+  padding: 0.35rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}

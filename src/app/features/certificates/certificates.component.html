@@ -1,0 +1,21 @@
+    <section class="workspace-card"><p class="workspace-eyebrow">CREDENTIALS / $0 ONLY</p><h1 class="workspace-title">Certificate evidence</h1><p class="workspace-copy">Pending is not published. Verified records remain independent of Section edits; issuer identity must be checked before verification.</p></section>
+    @if (loading()) { <p role="status">Loading credentials…</p> }
+    @if (error()) { <p role="alert" class="error">{{ error() }} <button (click)="load()">Retry</button></p> }
+    @if (!loading() && !error() && certificates().length === 0) { <p class="workspace-card">No certificate evidence returned.</p> }
+    <ul class="list workspace-card">@for (certificate of certificates(); track certificate.id) {
+      <li><span class="success">{{ certificate.state }}</span>
+        · {{ certificate.title }} · {{ certificate.issuer }} · {{ certificate.issuedOn }}
+        @if (certificate.state === 'PENDING') { <button [disabled]="busy()" (click)="change(certificate.id, 'verify')">Confirm checked free issuer and verify</button> }
+        @if (certificate.state !== 'REVOKED') { <button [disabled]="busy()" (click)="change(certificate.id, 'revoke')">Revoke</button> }
+      </li>
+    }</ul>
+    <section class="workspace-card"><h2 class="workspace-heading">Submit $0 certificate evidence</h2>
+      <form class="stack" (ngSubmit)="submit()">
+        <label>Issuer <input name="issuer" required maxlength="200" [(ngModel)]="draft.issuer"></label>
+        <label>Title <input name="title" required maxlength="300" [(ngModel)]="draft.title"></label>
+        <label>Issued on <input name="date" type="date" required [(ngModel)]="draft.issuedOn"></label>
+        <label>Scope <input name="scope" required maxlength="500" [(ngModel)]="draft.scope"></label>
+        <label>Public evidence URL <input name="url" type="url" required maxlength="2048" [(ngModel)]="draft.evidenceUrl"></label>
+        <button [disabled]="busy() || !draft.issuer.trim() || !draft.title.trim() || !draft.issuedOn || !draft.scope.trim() || !draft.evidenceUrl.trim()">Submit pending evidence</button>
+      </form>
+    </section>
