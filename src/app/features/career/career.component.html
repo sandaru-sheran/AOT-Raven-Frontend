@@ -1,23 +1,69 @@
-    <section class="workspace-card"><p class="workspace-eyebrow">CAREER_SHEET / VERIFIED ONLY</p><h1 class="workspace-title">Career Sheet</h1>
-      <p class="warning">UNVERIFIED BASELINE (Level 1 — Locked) is not job readiness and is not published.</p>
-      <div class="actions"><button type="button" (click)="organization.set('tier')">By Skill Tier Grid</button><button type="button" (click)="organization.set('path')">By Path &amp; Progression</button></div>
-      <p>Local outbox preparation does not confirm remote Portfolio delivery.</p></section>
-    @if (loading()) { <p role="status">Loading verified skills…</p> }
-    @if (error()) { <p role="alert" class="error">{{ error() }} <button (click)="load()">Retry</button></p> }
-    @if (!loading() && !error() && skills().length === 0) { <p class="workspace-card">No verified skills yet.</p> }
+<div class="rv-page loadout">
+  <header class="rv-page-head rv-page-head--card">
+    <p class="workspace-eyebrow">LOADOUT / SKILLS</p>
+    <h1>Loadout</h1>
+    <p class="rv-text">Review your verified skill stack. Track your projected baseline salary and discover which career roles your current loadout unlocks.</p>
+  </header>
+
+  @if (loading()) { <p role="status">Loading loadout…</p> }
+  @if (error()) { <p role="alert" class="error">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
+
+  @if (!loading() && !error()) {
+    <div class="loadout-overview-grid">
+      <section class="rv-card" aria-label="Eligible career roles">
+        <h2>Eligible career roles</h2>
+        <p class="rv-text">Role eligibility is not available yet. Verified skills alone do not confirm job readiness.</p>
+      </section>
+      <section class="rv-card" aria-label="Minimum possible salary">
+        <h2>Minimum possible salary</h2>
+        @if (salary()) {
+          <p class="loadout-salary">{{ salary() }}</p>
+          <p class="rv-lbl">Latest source-backed job check · {{ jobCheck()?.postingCount }} posting(s). No currency conversion or role-specific salary is available.</p>
+        } @else {
+          <p class="rv-text">Not available — no source-backed salary check yet.</p>
+        }
+      </section>
+    </div>
+
+    <div class="loadout-skills-head">
+      <h2>Skill tiers <span class="rv-lbl">{{ skills().length }} verified</span></h2>
+      <div class="actions">
+        <button type="button" [attr.aria-pressed]="organization() === 'tier'" (click)="organization.set('tier')">By Skill Tier Grid</button>
+        <button type="button" [attr.aria-pressed]="organization() === 'path'" (click)="organization.set('path')">By Path &amp; Progression</button>
+      </div>
+    </div>
     @if (organization() === 'tier') {
-      @for (tier of [['ARCHITECT', 'T4'], ['ADVANCED', 'T3'], ['INTERMEDIATE', 'T2'], ['BASIC', 'T1']]; track tier[0]) {
-        <section class="workspace-card"><h2 class="workspace-heading">{{ tier[1] }} · {{ tier[0] }}</h2>
-          <ul class="list">@for (skill of grouped(tier[0]); track skill.id) {
-            <li><span class="rv-sk ok" [class.t1]="(skill.grade || tier[0]) === 'BASIC'" [class.t2]="(skill.grade || tier[0]) === 'INTERMEDIATE'" [class.t3]="(skill.grade || tier[0]) === 'ADVANCED'" [class.t4]="(skill.grade || tier[0]) === 'ARCHITECT'">{{ skill.skillName }}</span> · {{ skill.path }} @if (skill.clearanceQuality === 'FLAWLESS') { <span>[★ FLAWLESS]</span> }</li>
-          } @empty { <li class="muted">No verified skills in this tier.</li> }</ul>
+      @for (tier of tiers; track tier.code) {
+        <section class="rv-card loadout-tier" [class]="tier.cssClass" [attr.aria-label]="tier.code + ' ' + tier.label + ' skills'">
+          <h3>{{ tier.code }} · {{ tier.label | uppercase }}</h3>
+          <ul class="loadout-list">
+            @for (skill of grouped(tier.grade); track skill.id) {
+              <li><button type="button" class="rv-sk ok" [class]="tier.cssClass" [class.sel]="selectedSkill() === skill.id" [attr.aria-pressed]="selectedSkill() === skill.id" (click)="selectedSkill.set(skill.id)"><span class="nm">{{ skill.skillName }}</span></button><span class="loadout-skill-meta">{{ skill.path }} @if (skill.clearanceQuality === 'FLAWLESS') { · ★ FLAWLESS }</span></li>
+            } @empty { <li class="rv-text">No verified skills in this tier yet.</li> }
+          </ul>
+          @if (currentSkill(); as skill) {
+            @if ((skill.grade || 'BASIC') === tier.grade) {
+              <div class="rv-detail" aria-live="polite">
+                <div class="rv-lbl rv-command">$ inspect {{ skill.skillName.toLowerCase() }}</div>
+                <div class="rv-text">{{ description(skill) }}</div>
+                <div class="rv-lbl rv-detail-state"><span class="rv-tc" [class]="tier.cssClass">Tier {{ tier.code.slice(1) }}</span><span>Verified</span></div>
+              </div>
+            }
+          }
         </section>
       }
     } @else {
-      <ul class="list workspace-card">@for (skill of skills(); track skill.id) {
-        <li><span class="success">VERIFIED</span> · {{ skill.path }} ──► {{ skill.skillName }} [T{{ skill.weight || 1 }}] · {{ skill.verifiedAt || 'Date unavailable' }}</li>
-      }</ul>
+      <section class="rv-card" aria-label="Verified skill progression">
+        @if (skills().length) {
+          <ul class="loadout-list">
+            @for (skill of skills(); track skill.id) {
+              <li><span class="rv-lbl">VERIFIED</span> · {{ skill.path }} ──► {{ skill.skillName }} [T{{ skill.weight || 1 }}] · {{ skill.verifiedAt || 'Date unavailable' }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="rv-text">No verified skills yet.</p>
+        }
+      </section>
     }
-    <section class="workspace-card"><h2 class="workspace-heading">Local Portfolio queue</h2><p>No remote Portfolio application is configured.</p>
-      @for (event of syncStatuses(); track event.id) { <p>{{ event.eventType }} · {{ event.state }} · attempts {{ event.attemptCount }} · next {{ event.nextAttemptAt }}</p> }
-    </section>
+  }
+</div>

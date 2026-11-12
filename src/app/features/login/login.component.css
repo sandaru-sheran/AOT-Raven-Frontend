@@ -36,24 +36,22 @@
 .t-prompt { color: rgb(var(--prompt-rgb)); font-weight: 700; margin-right: 0.5rem; }
 .t-in { color: rgb(var(--cmd-rgb)); }
 .input-row { display: flex; align-items: center; margin-top: 0.65rem; }
-.cli-input {
+.term-login-screen input.cli-input {
   flex: 1;
-  background: transparent;
   border: none;
-  color: rgb(var(--cmd-rgb));
+  border-image: none;
+  background: transparent;
+  color: #e0e0e0;
   font-family: inherit;
   font-size: 0.95rem;
   outline: none;
-}
-.cli-input:focus {
-  border-color: rgb(var(--prompt-rgb) / .72);
   box-shadow: none;
+}
+.term-login-screen input.cli-input:focus-visible {
+  outline: none;
 }
 [data-layout="landing"] .cli-input {
   background: transparent;
-  border: none;
-  border-bottom: 2px solid rgb(var(--prompt-rgb));
-  padding: 0.55rem 0;
 }
 [data-layout="landing"] .input-row {
   padding: 0.5rem;

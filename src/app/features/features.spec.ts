@@ -49,6 +49,8 @@ describe('Terminal feature views', () => {
     ]));
     const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Overview');
+    expect(fixture.nativeElement.querySelector('.rv-page-head .workspace-eyebrow')?.textContent).toBe('DASHBOARD / OVERVIEW');
+    expect(fixture.nativeElement.querySelector('.rv-page-head p.rv-text')?.textContent).toBe('High-level system telemetry. Monitor your overall learning progress, track active objectives, and review your current skill metrics at a glance.');
     expect(fixture.nativeElement.querySelector('[aria-label="Verified skills"]')?.textContent).toContain('Checked');
     expect(fixture.nativeElement.querySelector('[aria-label="Verified skills"]')?.textContent).not.toContain('Baseline');
     expect(fixture.nativeElement.querySelector('[aria-label="Encounter"]')?.textContent?.trim()).toBe('Encounter');
@@ -89,6 +91,8 @@ describe('Terminal feature views', () => {
       { id: 'two', pathId: 'p2', name: 'Other', fusion: null, difficulty: null, studyHours: null, pathPlacement: 'INSIDE', description: '', weight: 1, skills: [], quizPrompt: '', bossFightPrompt: '', lore: '', relatedCertificates: [], orderIndex: 0 },
     ]));
     const fixture = TestBed.createComponent(SubjectLibraryView); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.rv-page-head .workspace-eyebrow')?.textContent).toBe('LIBRARY / INDEX');
+    expect(fixture.nativeElement.querySelector('.rv-page-head p.rv-text')?.textContent).toBe('Your core knowledge repository. Navigate structured learning paths, explore subjects, and stream integrated video modules to upgrade your skills.');
     expect(fixture.nativeElement.querySelector('app-learning-cards .rv-hd.title')?.getAttribute('aria-expanded')).toBe('false');
     expect(fixture.nativeElement.querySelector('app-learning-cards .rv-list-button')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Save placement');
@@ -125,6 +129,80 @@ describe('Terminal feature views', () => {
     const fixture = TestBed.createComponent(CareerView); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('API could not be reached');
     expect(fixture.nativeElement.textContent).not.toContain('No verified skills yet');
+  });
+
+  it('renders empty tier cards without invented skills', () => {
+    api.verifiedSkills.and.returnValue(of([]));
+    const fixture = TestBed.createComponent(CareerView); fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toBe('Loadout');
+    expect(page.querySelector('.rv-page-head .workspace-eyebrow')?.textContent).toBe('LOADOUT / SKILLS');
+    expect(page.querySelector('.rv-page-head p.rv-text')?.textContent).toBe('Review your verified skill stack. Track your projected baseline salary and discover which career roles your current loadout unlocks.');
+    expect(page.querySelector('[aria-label="Eligible career roles"]')?.textContent).toContain('Role eligibility is not available yet');
+    expect(page.querySelector('[aria-label="Minimum possible salary"]')?.textContent).toContain('Not available');
+    const tiers = page.querySelectorAll('section.rv-card.loadout-tier');
+    expect(Array.from(tiers, card => card.querySelector('h3')?.textContent?.trim())).toEqual([
+      'T4 · ARCHITECT', 'T3 · ADVANCED', 'T2 · INTERMEDIATE', 'T1 · BASIC',
+    ]);
+    expect(tiers).toHaveSize(4);
+    expect(page.querySelectorAll('.loadout-tier li')).toHaveSize(4);
+    expect(page.querySelector('.loadout-skills-head')?.textContent).toContain('0 verified');
+    expect(page.querySelector('.loadout-tier')?.textContent).toContain('No verified skills in this tier yet.');
+    expect(page.querySelectorAll('.loadout-tier .rv-sk')).toHaveSize(0);
+    expect(page.querySelector('.loadout-tier .rv-legend')).toBeNull();
+    expect(page.textContent).not.toContain('Local Portfolio queue');
+    (page.querySelectorAll('.loadout-skills-head button')[1] as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(page.querySelector('[aria-label="Verified skill progression"]')?.textContent).toContain('No verified skills yet');
+    expect(page.textContent).not.toContain('Sample');
+    expect(api.syncStatuses).not.toHaveBeenCalled();
+  });
+
+  it('shows only verified skills and a source-backed minimum salary in Loadout', () => {
+    api.subjects.and.returnValue(of([{ id: 'subject', pathId: 'p1', name: 'Owned', fusion: null,
+      difficulty: null, studyHours: null, pathPlacement: 'INSIDE',
+      skills: [{ name: 'Checked', tier: 'ADVANCED', description: 'Investigate production threats.' }] }]));
+    api.verifiedSkills.and.returnValue(of([
+      { id: 'baseline', sectionId: 'a', skillName: 'Unverified', path: 'AI', verified: false, lockedBaseline: true, verifiedAt: null },
+      { id: 'verified', sectionId: 'b', skillName: 'Checked', path: 'AI', verified: true, lockedBaseline: false, verifiedAt: '2026-11-12T00:00:00Z', grade: 'ADVANCED' },
+    ]));
+    api.latestJobCheck.and.returnValue(of({
+      id: 'check', status: 'CHECKED', checkedAt: '2026-11-12T00:00:00Z', manualOverride: false,
+      sourceUrl: 'https://example.com/job', sourceDate: '2026-11-12', confidence: 1,
+      lowestSalary: 'USD 42000', postingCount: 1,
+    }));
+    const fixture = TestBed.createComponent(CareerView); fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('[aria-label="Minimum possible salary"]')?.textContent).toContain('USD 42000');
+    expect(page.querySelector('.loadout-tier.t3')?.textContent).toContain('Checked');
+    expect(page.textContent).not.toContain('Unverified');
+    expect(page.querySelectorAll('.loadout-tier')).toHaveSize(4);
+    expect(page.querySelector('.loadout-tier.t3 .rv-sk.ok.t3')?.textContent).toContain('Checked');
+    expect(page.querySelector('.loadout-tier.t4 .rv-sk.t4')).toBeNull();
+    const chip = page.querySelector('.loadout-tier.t3 button.rv-sk') as HTMLButtonElement;
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    chip.click(); fixture.detectChanges();
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(page.querySelector('.loadout-tier.t3 .rv-detail')?.textContent).toContain('Investigate production threats.');
+    expect(page.querySelectorAll('.loadout-tier .rv-detail')).toHaveSize(1);
+    (page.querySelectorAll('.loadout-skills-head button')[1] as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(page.querySelector('[aria-label="Verified skill progression"]')?.textContent).toContain('AI ──► Checked');
+  });
+
+  it('does not use a different path description for a verified skill', () => {
+    api.paths.and.returnValue(of([
+      { id: 'p1', code: 'AI', displayName: 'AI' },
+      { id: 'p2', code: 'SEC', displayName: 'Security' },
+    ]));
+    api.subjects.and.returnValue(of([{ id: 'other', pathId: 'p2', name: 'Other', fusion: null,
+      difficulty: null, studyHours: null, pathPlacement: 'INSIDE',
+      skills: [{ name: 'Checked', tier: 'ADVANCED', description: 'Wrong path description.' }] }]));
+    api.verifiedSkills.and.returnValue(of([{ id: 'verified', sectionId: 'b', skillName: 'Checked',
+      path: 'AI', verified: true, lockedBaseline: false, verifiedAt: null, grade: 'ADVANCED' }]));
+    const fixture = TestBed.createComponent(CareerView); fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    (page.querySelector('.loadout-tier.t3 button.rv-sk') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(page.querySelector('.loadout-tier.t3 .rv-detail')?.textContent).toContain('Skill description not available from the curriculum API.');
+    expect(page.textContent).not.toContain('Wrong path description.');
   });
 
   it('hides a suppressed encounter after the server confirms it', () => {

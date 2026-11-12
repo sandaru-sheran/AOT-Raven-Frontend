@@ -1,35 +1,23 @@
-<section class="workspace-card">
-  <p class="workspace-eyebrow">BUILDER / BYOC</p>
-  <h1 class="workspace-title">Builder workspace</h1>
-  <p class="workspace-copy">Draft curriculum metadata, copy prompts into your chatbot, inspect the returned JSON, and import it when the server supports this workflow.</p>
-  <p class="text-[12px] text-amber-300">Exports and previews do not save to the Library. Missing import routes are reported as pending backend support.</p>
+<section class="workspace-card workspace-card--topic">
+  <p class="workspace-eyebrow">THE FORGE / MANUAL ENTRY</p>
+  <h1 class="workspace-title">The Forge</h1>
+  <p class="workspace-copy">Author and configure new learning vectors. Construct custom paths, define subjects, and deploy new video sections into the global repository.</p>
+  <p class="workspace-copy">Enter curriculum records manually. Subject and Section saves use the current curriculum endpoints; Path creation is not supported by the backend yet.</p>
+  <p class="warning">The current backend only persists basic Subject and Section fields. Expanded metadata and capability settings are not saved yet.</p>
 </section>
-
 @if (status()) { <p role="status" class="text-[#00f35b] text-[12px]">{{ status() }}</p> }
 @if (error()) { <p role="alert" class="text-[rgb(var(--err-rgb))] text-[12px]">{{ error() }}</p> }
 
-<section class="workspace-card workspace-card--cyan">
-  <h2 class="workspace-heading">Path focus template</h2>
-  <div class="actions">
-    <label>Focus
-      <select name="pathDomain" [ngModel]="path.domain" (ngModelChange)="applyDomain($event)">
-        <option value="IT">IT / Technical</option>
-        <option value="GENERAL">General / Other</option>
-      </select>
-    </label>
-    <label>Topic/context <input name="pathTopic" [(ngModel)]="pathTopic" maxlength="220"></label>
-    <label>Brief description <textarea name="pathBrief" [(ngModel)]="pathBrief" maxlength="2000" rows="3"></textarea></label>
-  </div>
-  <p class="text-[12px] text-[#8bd7a7]">IT templates default to Source Packs, labs, quizzes, boss fights, audio explanation, GitHub proof, semi-finals, certificate metadata, and lore unlocks.</p>
-</section>
-
-<section class="workspace-card">
-  <h2 class="workspace-heading">Path draft</h2>
-  <form class="stack" (ngSubmit)="exportPath()">
+<section class="workspace-card workspace-card--topic">
+  <h2 class="workspace-heading"><button type="button" class="rv-hd title sm" (click)="togglePanel('path')" [attr.aria-expanded]="panelOpen('path')" aria-controls="forge-path-content"><span class="rv-chev" [class.open]="panelOpen('path')" aria-hidden="true">›</span>Add Path</button></h2>
+  @if (panelOpen('path')) {
+  <div id="forge-path-content">
+  <form class="stack" (ngSubmit)="savePath()">
     <label class="col-span-1">Code <input name="pathCode" [(ngModel)]="path.code" required maxlength="32"></label>
     <label class="col-span-2">Display name <input name="displayName" [(ngModel)]="path.displayName" required maxlength="160"></label>
     <label class="col-span-full">Description <textarea name="pathDescription" [(ngModel)]="path.description"></textarea></label>
     <label class="col-span-full">Related certificates (one per line) <textarea name="pathCertificates" [(ngModel)]="pathCertificates"></textarea></label>
+    <label>Domain <select name="pathDomain" [(ngModel)]="path.domain"><option value="IT">IT / Technical</option><option value="GENERAL">General / Other</option></select></label>
     <fieldset class="col-span-full"><legend>Path capabilities</legend>
       <div class="actions">
         @for (capability of allCapabilities; track capability) {
@@ -37,25 +25,18 @@
         }
       </div>
     </fieldset>
-    <div class="actions col-span-full">
-      <button type="button" (click)="copyPrompt('path')">Copy Path Build Prompt</button>
-      <button type="button" (click)="requestBackendPrompt('path')" [disabled]="!pathTopic.trim() || !!loadingAction()">Request Backend Prompt</button>
-      <button [disabled]="!path.code.trim() || !path.displayName.trim()">Export Path JSON</button>
-    </div>
+    <button class="rv-btn col-span-full" [disabled]="!path.code.trim() || !path.displayName.trim()">[ SAVE RECORD ]</button>
   </form>
-  @if (pathJson()) { <label class="col-span-full">Path prompt / JSON <textarea readonly [value]="pathJson()" rows="9"></textarea></label> }
-  <div class="stack mt-4">
-    <label class="col-span-full">Paste AI Path JSON <textarea [ngModel]="pathPaste()" (ngModelChange)="pathPaste.set($event)" name="pathPaste" rows="8"></textarea></label>
-     <div class="actions col-span-full"><button type="button" (click)="preview('path')">Preview Path JSON</button><button type="button" (click)="importJson('path')" [disabled]="!pathPaste().trim() || !!loadingAction()">Import Path JSON</button></div>
-    @if (pathPreview()) { <label class="col-span-full">Path preview <textarea readonly [value]="pathPreview()" rows="8"></textarea></label> }
   </div>
+  }
 </section>
 
-<section class="workspace-card">
-  <h2 class="workspace-heading">Subject draft</h2>
-  <form class="stack" (ngSubmit)="exportSubject()">
+<section class="workspace-card workspace-card--topic">
+  <h2 class="workspace-heading"><button type="button" class="rv-hd title sm" (click)="togglePanel('subject')" [attr.aria-expanded]="panelOpen('subject')" aria-controls="forge-subject-content"><span class="rv-chev" [class.open]="panelOpen('subject')" aria-hidden="true">›</span>Add Subject</button></h2>
+  @if (panelOpen('subject')) {
+  <div id="forge-subject-content">
+  <form class="stack" (ngSubmit)="saveSubject()">
     <label class="col-span-1">Parent Path code <input name="subjectPathCode" [(ngModel)]="subjectPathCode" required maxlength="32"></label>
-    <label class="col-span-1">Parent Path ID for backend prompt/import <input name="subjectPathId" [(ngModel)]="subjectPathId"></label>
     <label class="col-span-2">Name <input name="subjectName" [(ngModel)]="subject.name" required maxlength="160"></label>
     <label class="col-span-full">Description <textarea name="subjectDescription" [(ngModel)]="subject.description"></textarea></label>
     <label class="col-span-2">Fusion <input name="fusion" [(ngModel)]="subject.fusion" maxlength="160"></label>
@@ -68,9 +49,10 @@
       @for (skill of subject.skills; track $index) {
         <div class="actions"><label>Skill name <input [attr.name]="'skillName' + $index" [ngModel]="skill.name" (ngModelChange)="skill.name = $event" [ngModelOptions]="{ standalone: true }" required></label>
           <label>Tier <select [attr.name]="'skillTier' + $index" [ngModel]="skill.tier" (ngModelChange)="skill.tier = $event" [ngModelOptions]="{ standalone: true }"><option value="BASIC">Basic</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="ARCHITECT">Architect</option></select></label>
-          <button type="button" (click)="removeSkill($index)">Remove skill</button></div>
+          <label>Skill description <input [attr.name]="'skillDescription' + $index" [ngModel]="skill.description" (ngModelChange)="skill.description = $event" [ngModelOptions]="{ standalone: true }"></label>
+          <button type="button" class="rv-btn" (click)="removeSkill($index)">Remove skill</button></div>
       }
-      <button type="button" (click)="addSkill()">Add skill</button>
+      <button type="button" class="rv-btn" (click)="addSkill()">Add skill</button>
     </fieldset>
     <fieldset class="col-span-full"><legend>Subject capabilities</legend>
       <div class="actions">@for (capability of allCapabilities; track capability) { <label><input type="checkbox" [checked]="capabilitySelected('subject', capability)" (change)="toggleCapability('subject', capability, $any($event.target).checked)"> {{ capability }}</label> }</div>
@@ -79,25 +61,19 @@
     <label class="col-span-full">Boss fight prompt <textarea name="bossFightPrompt" [(ngModel)]="subject.bossFightPrompt"></textarea></label>
     <label class="col-span-full">Lore <textarea name="lore" [(ngModel)]="subject.lore"></textarea></label>
     <label class="col-span-full">Related certificates (one per line) <textarea name="subjectCertificates" [(ngModel)]="subjectCertificates"></textarea></label>
-    <div class="actions col-span-full">
-      <button type="button" (click)="copyPrompt('subject')">Copy Subject Generation Prompt</button>
-      <button type="button" (click)="requestBackendPrompt('subject')" [disabled]="!subjectPathId.trim() || !!loadingAction()">Request Backend Prompt</button>
-      <button [disabled]="!subjectPathCode.trim() || !subject.name.trim() || !subjectNumbersValid() || !skillsValid()">Export Subject JSON</button>
-    </div>
+    <button class="rv-btn col-span-full" [disabled]="!!loadingAction() || !subjectPathCode.trim() || !subject.name.trim() || !subjectNumbersValid() || !skillsValid()">[ SAVE RECORD ]</button>
   </form>
-  @if (subjectJson()) { <label class="col-span-full">Subject prompt / JSON <textarea readonly [value]="subjectJson()" rows="12"></textarea></label> }
-  <div class="stack mt-4">
-    <label class="col-span-full">Paste AI Subject JSON array <textarea [ngModel]="subjectPaste()" (ngModelChange)="subjectPaste.set($event)" name="subjectPaste" rows="8"></textarea></label>
-    <div class="actions col-span-full"><button type="button" (click)="preview('subject')">Preview Subjects</button><button type="button" (click)="importJson('subject')" [disabled]="!subjectPathId.trim() || !subjectPaste().trim() || !!loadingAction()">Import Subjects</button></div>
-    @if (subjectPreview()) { <label class="col-span-full">Subject preview <textarea readonly [value]="subjectPreview()" rows="8"></textarea></label> }
   </div>
+  }
 </section>
 
-<section class="workspace-card">
-  <h2 class="workspace-heading">Section draft</h2>
-  <form class="stack" (ngSubmit)="exportSection()">
+<section class="workspace-card workspace-card--topic">
+  <h2 class="workspace-heading"><button type="button" class="rv-hd title sm" (click)="togglePanel('section')" [attr.aria-expanded]="panelOpen('section')" aria-controls="forge-section-content"><span class="rv-chev" [class.open]="panelOpen('section')" aria-hidden="true">›</span>Add Section</button></h2>
+  @if (panelOpen('section')) {
+  <div id="forge-section-content">
+  <form class="stack" (ngSubmit)="saveSection()">
     <label class="col-span-1">Parent Subject ID <input name="sectionSubjectId" [(ngModel)]="sectionSubjectId" required></label>
-    <label class="col-span-2">Section name <input name="sectionName" [(ngModel)]="section.sectionName" required maxlength="200"></label>
+    <label class="col-span-2">Section name <input name="sectionName" [(ngModel)]="section.sectionName" maxlength="200"></label>
     <label class="col-span-2">Skill key <input name="skillKey" [(ngModel)]="section.skillKey" required maxlength="160"></label>
     <label class="col-span-2">Skill name <input name="skillName" [(ngModel)]="section.skillName" required maxlength="200"></label>
     <label class="col-span-1">Section order <input name="sectionOrder" type="number" min="1" required [(ngModel)]="section.sectionOrder"></label>
@@ -106,40 +82,11 @@
     <label class="col-span-2">Optional skill <input name="optionalSkill" [(ngModel)]="section.optionalSkill"></label>
     <fieldset class="col-span-full"><legend>Section verification capabilities</legend>
       <div class="actions">@for (capability of allCapabilities; track capability) { <label><input type="checkbox" [checked]="capabilitySelected('section', capability)" (change)="toggleCapability('section', capability, $any($event.target).checked)"> {{ capability }}</label> }</div>
-      <p class="text-[11px] text-[#16743b]">Lab required: {{ section.labRequired ? 'yes' : 'no' }} · GitHub proof required: {{ section.githubProofRequired ? 'yes' : 'no' }}</p>
     </fieldset>
-    <div class="actions col-span-full">
-      <button type="button" (click)="copyPrompt('section')">Copy Section Generation Prompt</button>
-      <button type="button" (click)="requestBackendPrompt('section')" [disabled]="!sectionSubjectId.trim() || !!loadingAction()">Request Backend Prompt</button>
-      <button [disabled]="!sectionSubjectId.trim() || !section.sectionName.trim() || !section.skillKey.trim() || !section.skillName.trim() || !sectionNumbersValid() || !urlsValid()">Export Section JSON</button>
-    </div>
+    <fieldset class="col-span-full"><legend>Proof requirements</legend><div class="actions"><label><input type="checkbox" name="labRequired" [(ngModel)]="section.labRequired"> LAB required</label><label><input type="checkbox" name="githubProofRequired" [(ngModel)]="section.githubProofRequired"> GITHUB_PROOF required</label></div></fieldset>
+    @if (!urlsValid()) { <p role="alert" class="error col-span-full">Each resource must be an HTTP or HTTPS URL.</p> }
+    <button class="rv-btn col-span-full" [disabled]="!!loadingAction() || !sectionSubjectId.trim() || !section.skillKey.trim() || !section.skillName.trim() || !sectionNumbersValid() || !urlsValid()">[ SAVE RECORD ]</button>
   </form>
-  @if (!urlsValid()) { <p role="alert" class="error">Each resource must be an HTTP or HTTPS URL.</p> }
-  @if (sectionJson()) { <label class="col-span-full">Section prompt / JSON <textarea readonly [value]="sectionJson()" rows="12"></textarea></label> }
-  <div class="stack mt-4">
-    <label class="col-span-full">Paste AI Section JSON array <textarea [ngModel]="sectionPaste()" (ngModelChange)="sectionPaste.set($event)" name="sectionPaste" rows="8"></textarea></label>
-    <div class="actions col-span-full"><button type="button" (click)="preview('section')">Preview Sections</button><button type="button" (click)="importJson('section')" [disabled]="!sectionSubjectId.trim() || !sectionPaste().trim() || !!loadingAction()">Import Sections</button></div>
-    @if (sectionPreview()) { <label class="col-span-full">Section preview <textarea readonly [value]="sectionPreview()" rows="8"></textarea></label> }
   </div>
-</section>
-
-<section class="workspace-card workspace-card--cyan">
-  <h2 class="workspace-heading">Certificate evidence administration</h2>
-  <p class="workspace-copy">Curriculum certificate goals need no external verification. Evidence submissions are separate, server-reviewed records; only authorized operators may verify or revoke them.</p>
-  <form class="stack" (ngSubmit)="submitCertificate()">
-    <label>Issuer <input name="certificateIssuer" required maxlength="200" [(ngModel)]="certificateDraft.issuer"></label>
-    <label>Title <input name="certificateTitle" required maxlength="300" [(ngModel)]="certificateDraft.title"></label>
-    <label>Issued on <input name="certificateDate" type="date" required [(ngModel)]="certificateDraft.issuedOn"></label>
-    <label>Scope <input name="certificateScope" required maxlength="500" [(ngModel)]="certificateDraft.scope"></label>
-    <label>Public evidence URL <input name="certificateUrl" type="url" required maxlength="2048" [(ngModel)]="certificateDraft.evidenceUrl"></label>
-    <button [disabled]="!!loadingAction() || !certificateDraft.issuer.trim() || !certificateDraft.title.trim() || !certificateDraft.issuedOn || !certificateDraft.scope.trim() || !validUrl(certificateDraft.evidenceUrl)">Submit pending evidence</button>
-  </form>
-  <div class="actions mt-4"><button type="button" (click)="loadCertificateEvidence()" [disabled]="!!loadingAction()">Load evidence for review</button></div>
-  @if (certificateError()) { <p role="alert" class="error">{{ certificateError() }}</p> }
-  <ul class="list">@for (certificate of certificateEvidence(); track certificate.id) {
-    <li>{{ certificate.title }} · {{ certificate.issuer }} · {{ certificate.state }}
-      @if (certificate.state === 'PENDING') { <button type="button" [disabled]="!!loadingAction()" (click)="changeCertificate(certificate.id, 'verify')">Confirm checked issuer and verify</button> }
-      @if (certificate.state !== 'REVOKED') { <button type="button" [disabled]="!!loadingAction()" (click)="changeCertificate(certificate.id, 'revoke')">Revoke</button> }
-    </li>
-  }</ul>
+  }
 </section>

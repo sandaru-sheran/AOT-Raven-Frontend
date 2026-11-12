@@ -42,25 +42,34 @@ describe('Workspace routes', () => {
     expect(harness.routeNativeElement?.querySelector('a[href="/dashboard"]')).not.toBeNull();
   });
 
-  it('opens Builder from the primary navigation', async () => {
+  it('opens The Forge from the primary navigation', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/builder');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Builder workspace');
-    expect(harness.routeNativeElement?.querySelector('nav a.active')?.textContent?.trim()).toBe('[BUILDER]');
-    expect(harness.routeNativeElement?.querySelectorAll('main form').length).toBe(4);
-    expect(harness.routeNativeElement?.textContent).toContain('root@raven:~/builder$');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('The Forge');
+    expect(harness.routeNativeElement?.querySelector('nav a.active')?.textContent?.trim()).toBe('[THE FORGE]');
+    expect(harness.routeNativeElement?.querySelectorAll('main form').length).toBe(0);
+    const pathButton = harness.routeNativeElement?.querySelector('button[aria-controls="forge-path-content"]') as HTMLButtonElement;
+    expect(pathButton.getAttribute('aria-expanded')).toBe('false');
+    pathButton.click();
+    harness.detectChanges();
+    expect(pathButton.getAttribute('aria-expanded')).toBe('true');
+    expect(harness.routeNativeElement?.querySelectorAll('main form').length).toBe(1);
+    expect(harness.routeNativeElement?.textContent).toContain('root@raven:~/the-forge$');
   });
 
   it('keeps the Library and section routes distinct', async () => {
     const harness = await RouterTestingHarness.create();
     for (const [url, title] of [
       ['/subjects', 'Path Library'], ['/sections/456', 'Section operation'],
-      ['/career-sheet', 'Career Sheet'], ['/certificates', 'Certificate evidence'],
+      ['/career-sheet', 'Loadout'], ['/certificates', 'Certificate evidence'],
       ['/encounters', 'Due encounters'], ['/job-check', 'Safety Floor'], ['/settings', 'System Preferences'],
     ]) {
       await harness.navigateByUrl(url);
       expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(title);
     }
+    await harness.navigateByUrl('/career-sheet');
+    expect(harness.routeNativeElement?.querySelector('nav a.active')?.textContent?.trim()).toBe('[LOADOUT]');
+    expect(harness.routeNativeElement?.textContent).toContain('root@raven:~/loadout$');
   });
 
   it('routes Path and Subject details to the dedicated views', async () => {

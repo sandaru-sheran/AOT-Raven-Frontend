@@ -20,8 +20,8 @@ export class TerminalShell {
   readonly pages = [
     { label: 'DASHBOARD', url: '/dashboard' },
     { label: 'LIBRARY', url: '/subjects' },
-    { label: 'BUILDER', url: '/builder' },
-    { label: 'CAREER', url: '/career-sheet' },
+    { label: 'THE FORGE', url: '/builder' },
+    { label: 'LOADOUT', url: '/career-sheet' },
     { label: 'CERTS', url: '/certificates' },
     { label: 'SYS_PREFS', url: '/settings' },
   ];
@@ -105,8 +105,8 @@ export class TerminalShell {
     const segment = clean.split('/').filter(Boolean)[0] || 'dashboard';
     const map: Record<string, string> = {
       dashboard: 'dashboard',
-      builder: 'builder',
-      'career-sheet': 'career-sheet',
+      builder: 'the-forge',
+      'career-sheet': 'loadout',
       certificates: 'certificates',
       encounters: 'encounters',
       'job-check': 'job-check',

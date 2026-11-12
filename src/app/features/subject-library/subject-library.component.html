@@ -1,7 +1,8 @@
 ﻿<div class="rv-page">
   <header class="rv-page-head rv-page-head--card">
+    <p class="workspace-eyebrow">LIBRARY / INDEX</p>
     <h1>Path Library</h1>
-    <p class="rv-lbl">Choose a learning path to view its subjects</p>
+    <p class="rv-text">Your core knowledge repository. Navigate structured learning paths, explore subjects, and stream integrated video modules to upgrade your skills.</p>
   </header>
   @if (loading()) { <p role="status">Loading paths…</p> }
   @if (error()) { <p role="alert" class="error">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
