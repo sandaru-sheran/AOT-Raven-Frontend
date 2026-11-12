@@ -1,7 +1,7 @@
 <section class="workspace-card">
   <p class="workspace-eyebrow">BUILDER / BYOC</p>
   <h1 class="workspace-title">Builder workspace</h1>
-  <p class="workspace-copy">Draft IT-first curriculum metadata, copy prompts into an external chatbot, paste JSON back for preview, and import only when backend endpoints exist.</p>
+  <p class="workspace-copy">Draft curriculum metadata, copy prompts into your chatbot, inspect the returned JSON, and import it when the server supports this workflow.</p>
   <p class="text-[12px] text-amber-300">Exports and previews do not save to the Library. Missing import routes are reported as pending backend support.</p>
 </section>
 
@@ -18,6 +18,7 @@
       </select>
     </label>
     <label>Topic/context <input name="pathTopic" [(ngModel)]="pathTopic" maxlength="220"></label>
+    <label>Brief description <textarea name="pathBrief" [(ngModel)]="pathBrief" maxlength="2000" rows="3"></textarea></label>
   </div>
   <p class="text-[12px] text-[#8bd7a7]">IT templates default to Source Packs, labs, quizzes, boss fights, audio explanation, GitHub proof, semi-finals, certificate metadata, and lore unlocks.</p>
 </section>
@@ -38,14 +39,14 @@
     </fieldset>
     <div class="actions col-span-full">
       <button type="button" (click)="copyPrompt('path')">Copy Path Build Prompt</button>
-      <button type="button" (click)="requestBackendPrompt('path')" [disabled]="loadingAction() === 'prompt-path'">Request Backend Prompt</button>
+      <button type="button" (click)="requestBackendPrompt('path')" [disabled]="!pathTopic.trim() || !!loadingAction()">Request Backend Prompt</button>
       <button [disabled]="!path.code.trim() || !path.displayName.trim()">Export Path JSON</button>
     </div>
   </form>
   @if (pathJson()) { <label class="col-span-full">Path prompt / JSON <textarea readonly [value]="pathJson()" rows="9"></textarea></label> }
   <div class="stack mt-4">
     <label class="col-span-full">Paste AI Path JSON <textarea [ngModel]="pathPaste()" (ngModelChange)="pathPaste.set($event)" name="pathPaste" rows="8"></textarea></label>
-    <div class="actions col-span-full"><button type="button" (click)="preview('path')">Preview Path JSON</button><button type="button" (click)="importJson('path')" [disabled]="!pathPaste().trim() || loadingAction() === 'import-path'">Import Path JSON</button></div>
+     <div class="actions col-span-full"><button type="button" (click)="preview('path')">Preview Path JSON</button><button type="button" (click)="importJson('path')" [disabled]="!pathPaste().trim() || !!loadingAction()">Import Path JSON</button></div>
     @if (pathPreview()) { <label class="col-span-full">Path preview <textarea readonly [value]="pathPreview()" rows="8"></textarea></label> }
   </div>
 </section>
@@ -80,14 +81,14 @@
     <label class="col-span-full">Related certificates (one per line) <textarea name="subjectCertificates" [(ngModel)]="subjectCertificates"></textarea></label>
     <div class="actions col-span-full">
       <button type="button" (click)="copyPrompt('subject')">Copy Subject Generation Prompt</button>
-      <button type="button" (click)="requestBackendPrompt('subject')" [disabled]="!subjectPathId.trim() || loadingAction() === 'prompt-subject'">Request Backend Prompt</button>
+      <button type="button" (click)="requestBackendPrompt('subject')" [disabled]="!subjectPathId.trim() || !!loadingAction()">Request Backend Prompt</button>
       <button [disabled]="!subjectPathCode.trim() || !subject.name.trim() || !subjectNumbersValid() || !skillsValid()">Export Subject JSON</button>
     </div>
   </form>
   @if (subjectJson()) { <label class="col-span-full">Subject prompt / JSON <textarea readonly [value]="subjectJson()" rows="12"></textarea></label> }
   <div class="stack mt-4">
     <label class="col-span-full">Paste AI Subject JSON array <textarea [ngModel]="subjectPaste()" (ngModelChange)="subjectPaste.set($event)" name="subjectPaste" rows="8"></textarea></label>
-    <div class="actions col-span-full"><button type="button" (click)="preview('subject')">Preview Subjects</button><button type="button" (click)="importJson('subject')" [disabled]="!subjectPathId.trim() || !subjectPaste().trim() || loadingAction() === 'import-subject'">Import Subjects</button></div>
+    <div class="actions col-span-full"><button type="button" (click)="preview('subject')">Preview Subjects</button><button type="button" (click)="importJson('subject')" [disabled]="!subjectPathId.trim() || !subjectPaste().trim() || !!loadingAction()">Import Subjects</button></div>
     @if (subjectPreview()) { <label class="col-span-full">Subject preview <textarea readonly [value]="subjectPreview()" rows="8"></textarea></label> }
   </div>
 </section>
@@ -109,7 +110,7 @@
     </fieldset>
     <div class="actions col-span-full">
       <button type="button" (click)="copyPrompt('section')">Copy Section Generation Prompt</button>
-      <button type="button" (click)="requestBackendPrompt('section')" [disabled]="!sectionSubjectId.trim() || loadingAction() === 'prompt-section'">Request Backend Prompt</button>
+      <button type="button" (click)="requestBackendPrompt('section')" [disabled]="!sectionSubjectId.trim() || !!loadingAction()">Request Backend Prompt</button>
       <button [disabled]="!sectionSubjectId.trim() || !section.sectionName.trim() || !section.skillKey.trim() || !section.skillName.trim() || !sectionNumbersValid() || !urlsValid()">Export Section JSON</button>
     </div>
   </form>
@@ -117,7 +118,28 @@
   @if (sectionJson()) { <label class="col-span-full">Section prompt / JSON <textarea readonly [value]="sectionJson()" rows="12"></textarea></label> }
   <div class="stack mt-4">
     <label class="col-span-full">Paste AI Section JSON array <textarea [ngModel]="sectionPaste()" (ngModelChange)="sectionPaste.set($event)" name="sectionPaste" rows="8"></textarea></label>
-    <div class="actions col-span-full"><button type="button" (click)="preview('section')">Preview Sections</button><button type="button" (click)="importJson('section')" [disabled]="!sectionSubjectId.trim() || !sectionPaste().trim() || loadingAction() === 'import-section'">Import Sections</button></div>
+    <div class="actions col-span-full"><button type="button" (click)="preview('section')">Preview Sections</button><button type="button" (click)="importJson('section')" [disabled]="!sectionSubjectId.trim() || !sectionPaste().trim() || !!loadingAction()">Import Sections</button></div>
     @if (sectionPreview()) { <label class="col-span-full">Section preview <textarea readonly [value]="sectionPreview()" rows="8"></textarea></label> }
   </div>
+</section>
+
+<section class="workspace-card workspace-card--cyan">
+  <h2 class="workspace-heading">Certificate evidence administration</h2>
+  <p class="workspace-copy">Curriculum certificate goals need no external verification. Evidence submissions are separate, server-reviewed records; only authorized operators may verify or revoke them.</p>
+  <form class="stack" (ngSubmit)="submitCertificate()">
+    <label>Issuer <input name="certificateIssuer" required maxlength="200" [(ngModel)]="certificateDraft.issuer"></label>
+    <label>Title <input name="certificateTitle" required maxlength="300" [(ngModel)]="certificateDraft.title"></label>
+    <label>Issued on <input name="certificateDate" type="date" required [(ngModel)]="certificateDraft.issuedOn"></label>
+    <label>Scope <input name="certificateScope" required maxlength="500" [(ngModel)]="certificateDraft.scope"></label>
+    <label>Public evidence URL <input name="certificateUrl" type="url" required maxlength="2048" [(ngModel)]="certificateDraft.evidenceUrl"></label>
+    <button [disabled]="!!loadingAction() || !certificateDraft.issuer.trim() || !certificateDraft.title.trim() || !certificateDraft.issuedOn || !certificateDraft.scope.trim() || !validUrl(certificateDraft.evidenceUrl)">Submit pending evidence</button>
+  </form>
+  <div class="actions mt-4"><button type="button" (click)="loadCertificateEvidence()" [disabled]="!!loadingAction()">Load evidence for review</button></div>
+  @if (certificateError()) { <p role="alert" class="error">{{ certificateError() }}</p> }
+  <ul class="list">@for (certificate of certificateEvidence(); track certificate.id) {
+    <li>{{ certificate.title }} · {{ certificate.issuer }} · {{ certificate.state }}
+      @if (certificate.state === 'PENDING') { <button type="button" [disabled]="!!loadingAction()" (click)="changeCertificate(certificate.id, 'verify')">Confirm checked issuer and verify</button> }
+      @if (certificate.state !== 'REVOKED') { <button type="button" [disabled]="!!loadingAction()" (click)="changeCertificate(certificate.id, 'revoke')">Revoke</button> }
+    </li>
+  }</ul>
 </section>

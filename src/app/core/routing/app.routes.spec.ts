@@ -18,6 +18,8 @@ describe('Workspace routes', () => {
       importPath: () => of({ id: 'p', code: 'AI', displayName: 'AI' }), importSubjects: () => of([]), importSections: () => of([]),
       verifiedSkills: () => of([]), dueEncounters: () => of([]), certificates: () => of([]), audio: () => of(null),
       packs: () => of([]), attempts: () => of([]), proof: () => of(null), semiFinal: () => of(null),
+      subjectAttempts: () => of([]), subjectAudio: () => of({ subjectId: '', passed: false, resultLine: null }),
+      subjectVerification: () => of({ id: '', verification: null }),
       syncStatuses: () => of([]), certificateEvidence: () => of([]), latestJobCheck: () => of(null),
     } }],
   }));
@@ -45,7 +47,7 @@ describe('Workspace routes', () => {
     await harness.navigateByUrl('/builder');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Builder workspace');
     expect(harness.routeNativeElement?.querySelector('nav a.active')?.textContent?.trim()).toBe('[BUILDER]');
-    expect(harness.routeNativeElement?.querySelectorAll('main form').length).toBe(3);
+    expect(harness.routeNativeElement?.querySelectorAll('main form').length).toBe(4);
     expect(harness.routeNativeElement?.textContent).toContain('root@raven:~/builder$');
   });
 

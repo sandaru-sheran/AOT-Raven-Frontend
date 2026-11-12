@@ -1,0 +1,39 @@
+<section class="workspace-card workspace-card--cyan">
+  <h2 class="workspace-heading">Subject verification gate</h2>
+  <p class="workspace-copy">Complete the server-required challenge and submit a transcript of your spoken explanation. Only server validation can clear the subject, sync skills, or reveal lore.</p>
+  @if (loading()) { <p role="status">Loading subject evidence…</p> }
+  @if (refreshing()) { <p role="status">Refreshing server clearance…</p> }
+  @if (unavailable()) { <p class="warning" role="status">Subject verification is awaiting backend support. Continue learning through Sections; lore stays locked.</p> }
+  @if (error()) { <p role="alert" class="error">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
+  @if (message()) { <p role="status" class="success">{{ message() }}</p> }
+  @if (!loading() && !unavailable() && !error()) {
+    @if (subject().verification; as gate) {
+      <div class="verification-grid" role="status">
+        <span>QUIZ: {{ gate.quizPassed ? 'PASSED' : 'PENDING' }}</span>
+        <span>BOSS: {{ gate.bossFightPassed ? 'PASSED' : 'PENDING' }}</span>
+        <span>AUDIO: {{ gate.audioPassed ? 'PASSED' : 'PENDING' }}</span>
+        <span>SUBJECT: {{ gate.cleared ? 'CLEARED' : 'LOCKED' }}</span>
+      </div>
+    } @else { <p class="warning">Verification status unavailable. No clearance is assumed.</p> }
+    <div class="actions">
+      <button type="button" [disabled]="busy() || !!active()" (click)="generate('quiz')">Generate subject Quiz</button>
+      <button type="button" [disabled]="busy() || !!active()" (click)="generate('boss-fight')">Generate subject Boss Fight</button>
+    </div>
+    @if (active(); as current) {
+      <p class="tag">{{ current.type }} / ACTIVE</p>
+      <pre class="verification-item">{{ current.currentItem }}</pre>
+      <form class="stack" (ngSubmit)="submit()">
+        <label>Exact result line <input name="subjectResult" [(ngModel)]="resultLine" maxlength="512" required></label>
+        <button [disabled]="busy() || !resultLine.trim()">Submit result for server scoring</button>
+      </form>
+    }
+    @if (attempts().length) {
+      <ul class="list">@for (item of attempts(); track item.id) { <li>{{ item.type }} · {{ item.state }} · {{ item.resultLine || 'No result recorded' }}</li> }</ul>
+    }
+    <p role="status">Audio transcript: {{ audio()?.passed ? 'PASSED' : 'NOT VERIFIED' }} @if (audio()?.resultLine) { · {{ audio()?.resultLine }} }</p>
+    <form class="stack" (ngSubmit)="verifyAudio()">
+      <label>Spoken explanation transcript (no raw audio upload) <textarea name="subjectTranscript" [(ngModel)]="transcript" maxlength="12000" rows="5" required></textarea></label>
+      <button [disabled]="busy() || !transcript.trim()">Validate transcript</button>
+    </form>
+  }
+</section>

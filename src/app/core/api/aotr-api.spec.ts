@@ -49,10 +49,10 @@ describe('AotrApi', () => {
   });
 
   it('wires future BYOC prompt-generation endpoints without changing existing curriculum reads', async () => {
-    const pathPrompt = firstValueFrom(api.buildPathPrompt({ topic: 'AI', domain: 'IT', capabilities: ['LAB'] }));
+    const pathPrompt = firstValueFrom(api.buildPathPrompt({ topic: 'AI', description: 'Learn AI safely', domain: 'IT', capabilities: ['LAB'] }));
     const pathReq = http.expectOne('/api/v1/prompts/paths/build');
     expect(pathReq.request.method).toBe('POST');
-    expect(pathReq.request.body).toEqual({ topic: 'AI', domain: 'IT', capabilities: ['LAB'] });
+    expect(pathReq.request.body).toEqual({ topic: 'AI', description: 'Learn AI safely', domain: 'IT', capabilities: ['LAB'] });
     pathReq.flush({ promptType: 'PATH', targetId: 'new', content: 'path prompt' });
     expect((await pathPrompt).content).toBe('path prompt');
 
@@ -107,6 +107,24 @@ describe('AotrApi', () => {
     const suppressed = firstValueFrom(api.changeEncounter('encounter-1', 'SNOOZED'));
     http.expectOne('/api/v1/encounters/encounter-1/SNOOZED').flush({ id: 'encounter-1', state: 'SNOOZED' });
     expect((await suppressed).state).toBe('SNOOZED');
+  });
+
+  it('wires subject verification, challenge, and audio endpoints', async () => {
+    const status = firstValueFrom(api.subjectVerification('s 1'));
+    http.expectOne('/api/v1/subjects/s%201/verification').flush({ id: 's 1', verification: { cleared: false } });
+    expect((await status).id).toBe('s 1');
+    const attempts = firstValueFrom(api.subjectAttempts('s 1'));
+    http.expectOne('/api/v1/subjects/s%201/attempts').flush([]);
+    expect(await attempts).toEqual([]);
+    const generated = firstValueFrom(api.generateSubjectAttempt('s 1', 'boss-fight'));
+    const generate = http.expectOne('/api/v1/subjects/s%201/boss-fight');
+    expect(generate.request.method).toBe('POST'); generate.flush({ id: 'a1', state: 'ACTIVE' }); await generated;
+    const submitted = firstValueFrom(api.submitSubjectAttempt('a1', 'BOSS_RESULT: PASS'));
+    const submit = http.expectOne('/api/v1/subjects/attempts/a1/submit');
+    expect(submit.request.body).toEqual({ resultLine: 'BOSS_RESULT: PASS' }); submit.flush({ id: 'a1', state: 'CLEARED' }); await submitted;
+    const audio = firstValueFrom(api.verifySubjectAudio('s 1', 'my explanation'));
+    const verify = http.expectOne('/api/v1/subjects/s%201/audio');
+    expect(verify.request.body).toEqual({ transcript: 'my explanation' }); verify.flush({ subjectId: 's 1', passed: true }); await audio;
   });
 
   for (const [status, kind] of [[400, 'validation'], [401, 'authentication'], [502, 'provider']] as const) {

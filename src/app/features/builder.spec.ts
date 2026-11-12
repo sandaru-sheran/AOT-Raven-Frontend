@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgModel } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AotrApi } from '../core/api/aotr-api';
 import { ApiFailure } from '../core/api/api-error';
 import { BuilderView } from './builder/builder.component';
@@ -36,7 +36,7 @@ describe('Builder workspace drafts', () => {
   it('exports all three standalone drafts as structured JSON without persisting them', () => {
     const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
     const forms = fixture.nativeElement.querySelectorAll('form') as NodeListOf<HTMLFormElement>;
-    expect(forms.length).toBe(3);
+    expect(forms.length).toBe(4);
 
     input(fixture, forms[0], 'pathCode', 'AI');
     input(fixture, forms[0], 'displayName', 'Artificial Intelligence');
@@ -109,5 +109,38 @@ describe('Builder workspace drafts', () => {
     expect((section.querySelector('button[type="submit"], button:not([type])') as HTMLButtonElement).disabled).toBeTrue();
     section.dispatchEvent(new Event('submit')); fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('textarea[readonly]').length).toBe(0);
+  });
+
+  it('sends topic and brief to the backend prompt service', () => {
+    api.buildPathPrompt.and.returnValue(of({ promptType: 'PATH', targetId: 'new', content: 'server prompt' }));
+    const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
+    const topic = fixture.nativeElement.querySelector('input[name="pathTopic"]') as HTMLInputElement;
+    const brief = fixture.nativeElement.querySelector('textarea[name="pathBrief"]') as HTMLTextAreaElement;
+    topic.value = 'Security'; topic.dispatchEvent(new Event('input'));
+    brief.value = 'Build defensible systems'; brief.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(button => button.textContent?.includes('Request Backend Prompt'))?.click();
+    fixture.detectChanges();
+    expect(api.buildPathPrompt).toHaveBeenCalledWith(jasmine.objectContaining({ topic: 'Security', description: 'Build defensible systems' }));
+    expect(fixture.nativeElement.textContent).toContain('prompt loaded from backend');
+  });
+
+  it('normalizes fenced JSON and rejects invalid curriculum without sending it', () => {
+    api.importPath.calls.reset();
+    api.importPath.and.returnValue(of({ id: 'p1', code: 'AI', displayName: 'AI' }));
+    const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
+    const paste = fixture.nativeElement.querySelector('textarea[name="pathPaste"]') as HTMLTextAreaElement;
+    paste.value = '```json\n{"code":"AI","displayName":"AI","description":"Learn","relatedCertificates":[]}\n```';
+    paste.dispatchEvent(new Event('input')); fixture.detectChanges();
+    Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(button => button.textContent?.includes('Import Path JSON'))?.click();
+    fixture.detectChanges();
+    expect(api.importPath).toHaveBeenCalledOnceWith(jasmine.objectContaining({ code: 'AI', relatedCertificates: [] }));
+    paste.value = '{"code":"BAD"}'; paste.dispatchEvent(new Event('input')); fixture.detectChanges();
+    Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(button => button.textContent?.includes('Import Path JSON'))?.click(); fixture.detectChanges();
+    expect(api.importPath).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Path needs');
   });
 });

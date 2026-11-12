@@ -16,12 +16,15 @@ describe('Subject Library drill-down', () => {
     id, subjectId: id, sectionOrder: 1, skillKey: id, skillName: `Skill ${id}`,
     cleared: false, sectionName: id, resourceUrls: [], optionalSkill: null, orderIndex: 0,
   });
-  const api = jasmine.createSpyObj<AotrApi>('AotrApi', ['paths', 'subjects', 'sections', 'semiFinal', 'updateSubject']);
+  const api = jasmine.createSpyObj<AotrApi>('AotrApi', ['paths', 'subjects', 'sections', 'semiFinal', 'updateSubject', 'subjectAttempts', 'subjectAudio', 'subjectVerification']);
 
   beforeEach(() => {
     api.paths.and.returnValue(of([path]));
     api.subjects.and.returnValue(of([subject('one'), subject('two'), subject('other', 'p2')]));
     api.sections.and.returnValue(of([]));
+    api.subjectAttempts.and.returnValue(of([]));
+    api.subjectAudio.and.returnValue(of({ subjectId: 'one', passed: false, resultLine: null }));
+    api.subjectVerification.and.callFake(id => of({ ...subject(id), verification: { quizPassed: false, bossFightPassed: false, audioPassed: false, cleared: false, loreUnlocked: false, unlocked: true } }));
     api.semiFinal.and.returnValue(of({ id: 'op', subjectId: 'one', status: 'ACTIVE', score: null, resultLine: null, remediationPhase: null, remediation: null, evidence: [], createdAt: '', evaluatedAt: null }));
     api.paths.calls.reset(); api.subjects.calls.reset(); api.sections.calls.reset();
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AotrApi, useValue: api }] });
@@ -80,5 +83,45 @@ describe('Subject Library drill-down', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Save placement');
     expect(api.updateSubject).not.toHaveBeenCalled();
     expect(api.sections).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps lore sealed unless server status confirms challenge and audio clearance', () => {
+    api.subjects.and.returnValue(of([{ ...subject('one'), lore: 'The Raven rises', loreUnlocked: true }]));
+    const fixture = TestBed.createComponent(SubjectLibraryView); fixture.detectChanges();
+    (fixture.nativeElement.querySelector('section:nth-of-type(3) li button') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('The Raven rises');
+    expect(fixture.nativeElement.textContent).toContain('LORE / SEALED');
+    expect(api.subjectVerification).toHaveBeenCalledWith('one');
+  });
+  it('retains curriculum metadata when verification returns only a partial subject', () => {
+    api.subjects.and.returnValue(of([{ ...subject('one'), description: 'Why learn it', relatedCertificates: ['Raven Certificate'], skills: [{ name: 'Reasoning', tier: 'BASIC' }] }]));
+    api.subjectVerification.and.returnValue(of({ ...subject('one'), name: '', description: null, skills: null, relatedCertificates: null,
+      verification: { quizPassed: false, bossFightPassed: false, audioPassed: false, cleared: false, loreUnlocked: false, unlocked: true } }));
+    const fixture = TestBed.createComponent(SubjectLibraryView); fixture.detectChanges();
+    (fixture.nativeElement.querySelector('section:nth-of-type(3) li button') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Why learn it');
+    expect(fixture.nativeElement.textContent).toContain('Raven Certificate');
+    expect(fixture.nativeElement.textContent).toContain('Reasoning');
+  });
+  it('ignores results from an obsolete library reload', () => {
+    const older = new Subject<SubjectResponse[]>();
+    api.subjects.and.returnValues(older, of([subject('latest')]));
+    const fixture = TestBed.createComponent(SubjectLibraryView); fixture.detectChanges();
+    (fixture.componentInstance as unknown as { load(): void }).load(); fixture.detectChanges();
+    older.next([subject('stale')]); older.complete(); fixture.detectChanges();
+    expect(older.observers.length).toBe(0);
+    expect(fixture.nativeElement.textContent).toContain('Subject latest');
+    expect(fixture.nativeElement.textContent).not.toContain('Subject stale');
+  });
+  it('seals lore when a newer server response omits verification', () => {
+    const unlocked = { ...subject('one'), lore: 'Secret chapter', verification: {
+      quizPassed: true, bossFightPassed: false, audioPassed: true, cleared: true, loreUnlocked: true, unlocked: true,
+    } };
+    api.subjects.and.returnValue(of([unlocked]));
+    api.subjectVerification.and.returnValue(of(subject('one')));
+    const fixture = TestBed.createComponent(SubjectLibraryView); fixture.detectChanges();
+    (fixture.nativeElement.querySelector('section:nth-of-type(3) li button') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('LORE / SEALED');
+    expect(fixture.nativeElement.textContent).not.toContain('Secret chapter');
   });
 });

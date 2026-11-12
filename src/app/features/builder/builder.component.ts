@@ -4,9 +4,10 @@ import { Observable } from 'rxjs';
 import { AotrApi } from '../../core/api/aotr-api';
 import { ApiFailure } from '../../core/api/api-error';
 import {
-  BuilderSectionRequest, BuilderSubjectRequest, PathDomain, PathRequest, VerificationCapability,
+  BuilderSectionRequest, BuilderSubjectRequest, CertificateResponse, CertificateSubmissionRequest, PathDomain, PathRequest, VerificationCapability,
 } from '../../shared/models/api.models';
 import { failureMessage } from '../ui-state';
+import { parseCurriculumJson } from './curriculum-json';
 
 type DraftKind = 'path' | 'subject' | 'section';
 
@@ -43,6 +44,7 @@ export class BuilderView {
   protected subjectCertificates = '';
   protected resourceUrls = '';
   protected pathTopic = '';
+  protected pathBrief = '';
   protected subjectPathCode = '';
   protected subjectPathId = '';
   protected sectionSubjectId = '';
@@ -58,6 +60,49 @@ export class BuilderView {
   protected readonly status = signal('');
   protected readonly error = signal('');
   protected readonly loadingAction = signal('');
+  protected readonly certificateEvidence = signal<CertificateResponse[]>([]);
+  protected readonly certificateError = signal('');
+  protected certificateDraft: CertificateSubmissionRequest = {
+    issuer: '', title: '', issuedOn: '', scope: '', evidenceUrl: '', costCents: 0, paywall: false,
+  };
+
+  protected loadCertificateEvidence(): void {
+    this.certificateError.set('');
+    this.api.certificateEvidence().subscribe({
+      next: value => this.certificateEvidence.set(value),
+      error: error => this.certificateError.set(failureMessage(error)),
+    });
+  }
+
+  protected submitCertificate(): void {
+    if (this.loadingAction() || !this.certificateDraft.issuer.trim() || !this.certificateDraft.title.trim() ||
+      !this.certificateDraft.issuedOn || !this.certificateDraft.scope.trim() || !this.validUrl(this.certificateDraft.evidenceUrl)) return;
+    this.loadingAction.set('certificate'); this.error.set('');
+    this.api.submitCertificate(this.certificateDraft).subscribe({
+      next: value => {
+        this.certificateEvidence.update(items => [...items, value]);
+        this.certificateDraft = { issuer: '', title: '', issuedOn: '', scope: '', evidenceUrl: '', costCents: 0, paywall: false };
+        this.status.set('Certificate evidence submitted for server review.');
+      },
+      error: error => { this.error.set(failureMessage(error)); this.loadingAction.set(''); },
+      complete: () => this.loadingAction.set(''),
+    });
+  }
+
+  protected changeCertificate(id: string, action: 'verify' | 'revoke'): void {
+    if (this.loadingAction()) return;
+    this.loadingAction.set('certificate'); this.error.set('');
+    const request = action === 'verify' ? this.api.verifyCertificate(id) : this.api.revokeCertificate(id);
+    request.subscribe({
+      next: value => this.certificateEvidence.update(items => items.map(item => item.id === id ? value : item)),
+      error: error => { this.error.set(failureMessage(error)); this.loadingAction.set(''); },
+      complete: () => this.loadingAction.set(''),
+    });
+  }
+
+  protected validUrl(value: string): boolean {
+    try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
+  }
 
   protected applyDomain(domain: PathDomain): void {
     const capabilities = domain === 'IT' ? this.itCapabilities : this.generalCapabilities;
@@ -101,8 +146,7 @@ export class BuilderView {
   }
   protected urlsValid(): boolean {
     return this.lines(this.resourceUrls).every(value => {
-      try { return ['http:', 'https:'].includes(new URL(value).protocol); }
-      catch { return false; }
+      return this.validUrl(value);
     });
   }
 
@@ -125,21 +169,28 @@ export class BuilderView {
   protected copyPrompt(kind: DraftKind): void {
     const prompt = this.localPrompt(kind);
     this.setJson(kind, prompt);
-    void navigator.clipboard?.writeText(prompt).then(
-      () => this.status.set(`${kind.toUpperCase()} build prompt copied locally. Backend prompt endpoint can replace this when available.`),
-      () => this.status.set(`${kind.toUpperCase()} build prompt generated. Copy it from the text area.`),
-    );
+    this.status.set(`${kind.toUpperCase()} prompt generated. Copy it from the text area.`);
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(prompt).then(
+        () => this.status.set(`${kind.toUpperCase()} prompt copied to clipboard.`),
+        () => this.status.set(`${kind.toUpperCase()} prompt generated. Copy it from the text area.`),
+      );
+    }
   }
 
   protected requestBackendPrompt(kind: DraftKind): void {
+    if (this.loadingAction()) return;
+    if (kind === 'path' && !this.pathTopic.trim() || kind === 'subject' && !this.subjectPathId.trim() || kind === 'section' && !this.sectionSubjectId.trim()) {
+      this.error.set('Enter a topic or parent ID before requesting a prompt.'); return;
+    }
     this.error.set(''); this.status.set(''); this.loadingAction.set(`prompt-${kind}`);
     const request = kind === 'path'
-      ? this.api.buildPathPrompt({ topic: this.pathTopic.trim(), domain: this.path.domain ?? 'IT', capabilities: this.path.capabilities ?? [] })
+      ? this.api.buildPathPrompt({ topic: this.pathTopic.trim(), description: this.pathBrief.trim(), domain: this.path.domain ?? 'IT', capabilities: this.path.capabilities ?? [] })
       : kind === 'subject'
         ? this.api.buildSubjectPrompt(this.subjectPathId.trim())
         : this.api.buildSectionPrompt(this.sectionSubjectId.trim());
     request.subscribe({
-      next: response => { this.setJson(kind, response.content); this.status.set(`${kind.toUpperCase()} prompt loaded from backend.`); },
+      next: response => { this.setJson(kind, response.content); this.status.set(`${kind.toUpperCase()} prompt loaded from backend. Copy it from the text area.`); },
       error: error => this.setPending(error, `Backend prompt endpoint is not available yet. Use the local ${kind} prompt/export flow.`),
       complete: () => this.loadingAction.set(''),
     });
@@ -147,27 +198,31 @@ export class BuilderView {
 
   protected preview(kind: DraftKind): void {
     this.error.set(''); this.status.set('');
-    const raw = this.pasted(kind);
     try {
-      const parsed = JSON.parse(this.cleanJson(raw));
+      const parsed = this.parse(kind);
       this.setPreview(kind, JSON.stringify(parsed, null, 2));
-      this.status.set(`${kind.toUpperCase()} JSON preview is valid. Import still requires backend support.`);
-    } catch {
-      this.error.set(`Could not parse ${kind} JSON. Remove commentary and keep only valid JSON.`);
+      this.status.set(`${kind.toUpperCase()} JSON is ready to import. The server will validate it again.`);
+    } catch (error) {
+      this.setPreview(kind, '');
+      this.error.set((error as Error).message);
     }
   }
 
   protected importJson(kind: DraftKind): void {
+    if (this.loadingAction()) return;
     this.error.set(''); this.status.set('');
-    let parsed: unknown;
-    try { parsed = JSON.parse(this.cleanJson(this.pasted(kind))); }
-    catch { this.error.set(`Cannot import invalid ${kind} JSON.`); return; }
+    if (kind === 'subject' && !this.subjectPathId.trim() || kind === 'section' && !this.sectionSubjectId.trim()) {
+      this.error.set('Enter the parent ID before importing.'); return;
+    }
+    let parsed: PathRequest | BuilderSubjectRequest[] | BuilderSectionRequest[];
+    try { parsed = this.parse(kind); }
+    catch (error) { this.error.set((error as Error).message); return; }
     this.loadingAction.set(`import-${kind}`);
     const request: Observable<unknown> = kind === 'path'
       ? this.api.importPath(parsed as PathRequest)
       : kind === 'subject'
-        ? this.api.importSubjects(this.subjectPathId.trim(), Array.isArray(parsed) ? parsed as BuilderSubjectRequest[] : [parsed as BuilderSubjectRequest])
-        : this.api.importSections(this.sectionSubjectId.trim(), Array.isArray(parsed) ? parsed as BuilderSectionRequest[] : [parsed as BuilderSectionRequest]);
+        ? this.api.importSubjects(this.subjectPathId.trim(), parsed as BuilderSubjectRequest[])
+        : this.api.importSections(this.sectionSubjectId.trim(), parsed as BuilderSectionRequest[]);
     request.subscribe({
       next: () => this.status.set(`${kind.toUpperCase()} import completed by backend.`),
       error: error => this.setPending(error, 'Backend import endpoint is not available yet. Export this JSON and save it manually later.'),
@@ -213,7 +268,7 @@ export class BuilderView {
 
   private localPrompt(kind: DraftKind): string {
     if (kind === 'path') {
-      return `Build an AOTR curriculum Path JSON object for ${this.pathTopic || this.path.displayName || 'a technical learning Path'}. Return only JSON with code, displayName, description, domain, capabilities, and relatedCertificates. Default to IT-first technical depth when domain is IT. Capabilities: ${(this.path.capabilities ?? []).join(', ')}.`;
+      return `Build an AOTR curriculum Path JSON object for ${this.pathTopic || this.path.displayName || 'a technical learning Path'}. Brief: ${this.pathBrief || this.path.description || 'No brief provided'}. Return only JSON with code, displayName, description, domain, capabilities, and relatedCertificates. Default to IT-first technical depth when domain is IT. Capabilities: ${(this.path.capabilities ?? []).join(', ')}.`;
     }
     if (kind === 'subject') {
       return `Build an array of AOTR Subject JSON objects for Path ${this.subjectPathCode || this.subjectPathId || '[PATH]'}. Return only JSON. Include name, description, fusion, difficulty, studyHours, pathPlacement, weight, orderIndex, skills, quizPrompt, bossFightPrompt, lore, relatedCertificates, and capabilities. Keep technical verification explicit when capabilities include labs, GitHub proof, Source Packs, quiz, or boss fight.`;
@@ -245,8 +300,10 @@ export class BuilderView {
     return this.sectionPaste();
   }
 
-  private cleanJson(value: string): string {
-    return value.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  private parse(kind: DraftKind): PathRequest | BuilderSubjectRequest[] | BuilderSectionRequest[] {
+    if (kind === 'path') return parseCurriculumJson('path', this.pasted(kind));
+    if (kind === 'subject') return parseCurriculumJson('subject', this.pasted(kind));
+    return parseCurriculumJson('section', this.pasted(kind));
   }
 
   private setPending(error: unknown, pendingMessage: string): void {

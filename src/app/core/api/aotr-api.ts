@@ -8,7 +8,7 @@ import {
   ReflectionResponse, CertificateSubmissionRequest, PortfolioSyncStatusResponse, OperationPhase,
   SemiFinalResponse, RavenCoreResponse, PreferencesResponse, PromptExportRequest, PromptExportResponse,
   BuilderSectionRequest, BuilderSubjectRequest, ChatImportRequest, ChatImportResponse, EncounterSubmitResponse,
-  PathRequest, SessionResponse,
+  PathRequest, SessionResponse, SubjectAttemptResponse, SubjectAudioResponse,
 } from '../../shared/models/api.models';
 import { API_BASE_URL } from './api.config';
 import { ApiFailure, toApiFailure } from './api-error';
@@ -52,7 +52,7 @@ export class AotrApi {
   importChatResult(request: ChatImportRequest) {
     return this.call(this.http.post<ChatImportResponse>(`${this.base}/chat-results/import`, request));
   }
-  buildPathPrompt(request: { topic: string; domain: string; capabilities: string[] }) {
+  buildPathPrompt(request: { topic: string; description?: string; domain: string; capabilities: string[] }) {
     return this.call(this.http.post<PromptExportResponse>(`${this.base}/prompts/paths/build`, request));
   }
   buildSubjectPrompt(pathId: Uuid) {
@@ -86,6 +86,24 @@ export class AotrApi {
   }
   sections(subjectId: Uuid) {
     return this.call(this.http.get<SectionResponse[]>(`${this.base}/curriculum/subjects/${encodeURIComponent(subjectId)}/sections`));
+  }
+  subjectVerification(subjectId: Uuid) {
+    return this.call(this.http.get<SubjectResponse>(`${this.base}/subjects/${encodeURIComponent(subjectId)}/verification`));
+  }
+  subjectAttempts(subjectId: Uuid) {
+    return this.call(this.http.get<SubjectAttemptResponse[]>(`${this.base}/subjects/${encodeURIComponent(subjectId)}/attempts`));
+  }
+  generateSubjectAttempt(subjectId: Uuid, type: 'quiz' | 'boss-fight') {
+    return this.call(this.http.post<SubjectAttemptResponse>(`${this.base}/subjects/${encodeURIComponent(subjectId)}/${type}`, {}));
+  }
+  submitSubjectAttempt(attemptId: Uuid, resultLine: string) {
+    return this.call(this.http.post<SubjectAttemptResponse>(`${this.base}/subjects/attempts/${encodeURIComponent(attemptId)}/submit`, { resultLine }));
+  }
+  subjectAudio(subjectId: Uuid) {
+    return this.call(this.http.get<SubjectAudioResponse>(`${this.base}/subjects/${encodeURIComponent(subjectId)}/audio`));
+  }
+  verifySubjectAudio(subjectId: Uuid, transcript: string) {
+    return this.call(this.http.post<SubjectAudioResponse>(`${this.base}/subjects/${encodeURIComponent(subjectId)}/audio`, { transcript }));
   }
   createSection(subjectId: Uuid, request: SectionRequest) {
     return this.call(this.http.post<SectionResponse>(`${this.base}/curriculum/subjects/${encodeURIComponent(subjectId)}/sections`, request));

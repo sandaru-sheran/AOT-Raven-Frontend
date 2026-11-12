@@ -99,7 +99,7 @@ export class TerminalShell {
 
   private updateRoutePrompt(url: string): void {
     const clean = url.split(/[?#]/)[0] || '/dashboard';
-    if (clean === '/subjects') return;
+    if (clean === '/subjects') { this.breadcrumb.setLibrary(); return; }
     if (clean.startsWith('/sections/')) { this.breadcrumb.setWorkspace('sections'); return; }
     const segment = clean.split('/').filter(Boolean)[0] || 'dashboard';
     const map: Record<string, string> = {

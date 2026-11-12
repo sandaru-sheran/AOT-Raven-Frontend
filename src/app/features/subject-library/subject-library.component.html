@@ -2,7 +2,7 @@
   <section class="workspace-card">
     <p class="workspace-eyebrow">LIBRARY / PATHS</p>
     <h1 class="workspace-title">Subject library</h1>
-    <p class="workspace-copy mb-0 mt-4">Choose a learning Path, inspect Subjects, and launch Sections. Authoring controls live in Builder.</p>
+    <p class="workspace-copy mb-0 mt-4">Choose a learning Path, inspect Subjects, and launch Sections.</p>
   </section>
 
   @if (loading()) { <p role="status">Loading subjects…</p> }
@@ -11,7 +11,7 @@
   @if (!loading() && !error()) {
     <section class="workspace-card workspace-card--cyan">
       <h2 class="workspace-heading">Paths</h2>
-      @if (!paths().length) { <p>No Paths returned by the server.</p> }
+      @if (!paths().length) { <p>No learning Paths available yet.</p> }
       <ul class="list-none m-0 p-0">
         @for (path of paths(); track path.id) {
           <li class="py-3 border-b border-b-[rgba(35,124,71,0.25)] text-sm last:border-b-0">
@@ -28,14 +28,15 @@
 
     <section class="workspace-card">
       <h2 class="workspace-heading">All Subjects</h2>
-      @if (!sortedSubjects().length) { <p>No subjects yet. Prepare a curriculum draft in Builder.</p> }
+      @if (!sortedSubjects().length) { <p>No subjects available yet. Check back when the curriculum is published.</p> }
       <ul class="list-none m-0 p-0">
-        @for (subject of sortedSubjects(); track subject.id) {
+      @for (subject of sortedSubjects(); track subject.id) {
           <li class="py-3 border-b border-b-[rgba(35,124,71,0.25)] text-sm last:border-b-0">
-            <button type="button" (click)="selectSubject(subject)" class="workspace-link-button">{{ subject.name }}</button>
+            <button type="button" (click)="selectSubject(subject)" [disabled]="!subjectAccessible(subject)" class="workspace-link-button">{{ subject.name }}</button>
             @if (pathFor(subject); as path) { <span> · <button type="button" (click)="selectPath(path)" class="workspace-link-button">{{ path.displayName }}</button></span> }
             @else { <span> · Path unavailable</span> }
             <span> · {{ subject.difficulty || 'Difficulty unset' }}</span>
+            @if (!subjectAccessible(subject)) { <span class="warning"> · LOCKED: clear the previous Subject</span> }
             @if (subject.description) { <p class="my-1 text-[12px] text-[#8bd7a7]">{{ subject.description }}</p> }
           </li>
         }
@@ -45,6 +46,8 @@
 }
 
 @if (selectedPath() && !selectedSubject()) {
+  @if (loading()) { <p role="status">Refreshing library…</p> }
+  @if (error()) { <p role="alert" class="error">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
   <section class="workspace-card">
     <p class="workspace-eyebrow">LIBRARY / {{ selectedPath()?.code }}</p>
     <h1 class="workspace-title">{{ selectedPath()?.displayName }}</h1>
@@ -54,19 +57,19 @@
     <p class="text-[12px] text-[#16743b]">Certificates: {{ certificateSummary(selectedPath()?.relatedCertificates) }}</p>
     <p class="text-[rgb(var(--warn-rgb))] text-[12px]">Unverified baseline remains locked. Subjects do not imply job readiness.</p>
   </section>
-  @if (loading()) { <p role="status">Loading Path…</p> }
-  @if (error()) { <p role="alert" class="text-[rgb(var(--err-rgb))] text-[12px]">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
   <section class="workspace-card">
     <h2 class="workspace-heading">Subjects</h2>
     @if (!loading() && !error() && owned().length === 0) { <p>No subjects in this Path yet.</p> }
     <ul class="list-none m-0 p-0">
-      @for (subject of owned(); track subject.id) {
+      @for (subject of visibleOwned(); track subject.id) {
         <li class="py-3 border-b border-b-[rgba(35,124,71,0.25)] text-sm last:border-b-0">
-          <button type="button" (click)="selectSubject(subject)" class="workspace-link-button">{{ subject.name }}</button>
+          <button type="button" (click)="selectSubject(subject)" [disabled]="!subjectAccessible(subject)" class="workspace-link-button">{{ subject.name }}</button>
+          <span [class]="subjectCleared(subject) ? 'success' : 'warning'"> · {{ subjectCleared(subject) ? 'CLEARED' : subjectAccessible(subject) ? 'IN PROGRESS' : 'LOCKED' }}</span>
           <span> · {{ subject.difficulty || 'Difficulty unset' }}</span>
           <span> · {{ subject.studyHours ?? '—' }} study hours</span>
           @if (subject.weight) { <span> · weight {{ subject.weight }}</span> }
           @if (subject.description) { <p class="my-1 text-[12px] text-[#8bd7a7]">{{ subject.description }}</p> }
+          @if (!subjectAccessible(subject)) { <p class="warning">Clear the previous Subject to unlock this one.</p> }
           @if (displayCapabilities(subject.capabilities)) { <p class="my-1 text-[11px] text-[#14c8ff]">Capabilities: {{ displayCapabilities(subject.capabilities) }}</p> }
         </li>
       }
@@ -75,21 +78,26 @@
 }
 
 @if (selectedSubject(); as current) {
-  <section class="workspace-card">
+   @if (loading()) { <p role="status">Refreshing library…</p> }
+   @if (error()) { <p role="alert" class="error">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
+   <section class="workspace-card">
     <p class="workspace-eyebrow">LIBRARY / SUBJECT</p>
     <h1 class="workspace-title">{{ current.name }}</h1>
     <button type="button" (click)="clearSelectedSubject()" class="workspace-link-button">{{ selectedPath() ? 'Back to Path' : 'Back to Library' }}</button>
-    <p>Dynamic Sections · cleared identities are locked by the server.</p>
+     <p>Dynamic Sections · clearance is determined by the server.</p>
     @if (current.description) { <p>{{ current.description }}</p> }
     <p>Placement metadata: {{ current.pathPlacement === 'OUTSIDE' ? 'Outside Path' : 'Inside Path' }}</p>
-    @if (current.skills?.length) {
-      <p class="text-[12px] text-[#8bd7a7]">Skills: @for (skill of current.skills; track skill.name) { <span>{{ skill.name }} [{{ skill.tier }}] </span> }</p>
-    }
+     @if (current.skills?.length) {
+       <p class="text-[12px] text-[#8bd7a7]">Skills: @for (skill of current.skills; track skill.name + skill.tier) { <span class="skill-chip">{{ skill.name }} / {{ skill.tier }}</span> }</p>
+     }
     @if (displayCapabilities(current.capabilities)) { <p class="text-[12px] text-[#14c8ff]">Capabilities: {{ displayCapabilities(current.capabilities) }}</p> }
     <p class="text-[12px] text-[#16743b]">Certificates: {{ certificateSummary(current.relatedCertificates) }}</p>
-    <p class="text-[12px] text-[#16743b]">Lore: {{ loreState(current) }}</p>
-    @if (current.nextUnlocked === false) { <p class="text-[12px] text-amber-300">Next Subject remains locked by backend progression.</p> }
-    @if (current.nextUnlocked === true) { <p class="text-[12px] text-[#00f35b]">Backend reports next Subject unlocked.</p> }
+     <div class="lore-panel" [class.lore-panel--locked]="!loreUnlocked(current)">
+       <p class="workspace-eyebrow">LORE / {{ loreUnlocked(current) ? 'UNLOCKED' : 'SEALED' }}</p>
+       <p>{{ loreState(current) }}</p>
+     </div>
+     @if (current.nextUnlocked === false) { <p class="text-[12px] text-amber-300">Next Subject remains locked by backend progression.</p> }
+     @if (current.nextUnlocked === true) { <p class="text-[12px] text-[#00f35b]">Backend reports next Subject unlocked.</p> }
   </section>
   @if (sectionLoading()) { <p role="status">Loading Sections…</p> }
   @if (sectionError()) { <p role="alert" class="text-[rgb(var(--err-rgb))] text-[12px]">{{ sectionError() }} <button type="button" (click)="loadSections(current.id)">Retry</button></p> }
@@ -97,7 +105,7 @@
     <div class="mb-4"><h2 class="workspace-heading">Section roster</h2></div>
     @if (!sectionLoading() && !sectionError() && sortedSections().length === 0) { <p>No Sections yet.</p> }
     <ul class="list-none m-0 p-0">
-      @for (section of sortedSections(); track section.id) {
+      @for (section of visibleSections(); track section.id) {
         <li class="py-3 border-b border-b-[rgba(35,124,71,0.25)] text-sm last:border-b-0">
           <a [routerLink]="['/sections', section.id]">{{ section.sectionOrder }} / {{ sectionTitle(section) }}</a>
           <span> · {{ section.skillName }}</span>
@@ -111,5 +119,6 @@
       }
     </ul>
   </section>
-  <app-operation kind="subject" [subjectId]="current.id" />
+   <app-subject-verification [subject]="current" (updated)="updateVerification($event)" />
+   <app-operation kind="subject" [subjectId]="current.id" />
 }

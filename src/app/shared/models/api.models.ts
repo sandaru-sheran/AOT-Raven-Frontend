@@ -74,15 +74,27 @@ export interface PathResponse {
   relatedCertificates?: string[] | null;
   domain?: PathDomain | null;
   capabilities?: VerificationCapability[] | null;
+  subjects?: SubjectResponse[] | null;
 }
 export type SubjectPathPlacement = 'INSIDE' | 'OUTSIDE';
-export interface SubjectSkill { name: string; tier: 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | 'ARCHITECT'; }
+export type SkillTier = 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | 'ARCHITECT';
+export interface SubjectSkill { name: string; tier: SkillTier; }
+export interface SubjectVerificationStatus {
+  quizPassed: boolean;
+  bossFightPassed: boolean;
+  audioPassed: boolean;
+  cleared: boolean;
+  loreUnlocked: boolean;
+  unlocked: boolean;
+}
 export interface SubjectResponse {
   id: Uuid; pathId: Uuid; name: string; fusion: string | null;
   difficulty: string | null; studyHours: number | null; pathPlacement: SubjectPathPlacement;
   description?: string | null; weight?: number | null; skills?: SubjectSkill[] | null; quizPrompt?: string | null;
   bossFightPrompt?: string | null; lore?: string | null; relatedCertificates?: string[] | null; orderIndex?: number | null;
   loreUnlocked?: boolean | null; nextUnlocked?: boolean | null; capabilities?: VerificationCapability[] | null;
+  sections?: SectionResponse[] | null;
+  verification?: SubjectVerificationStatus | null;
 }
 export interface SubjectRequest {
   name: string; fusion: string | null; difficulty: string | null; studyHours: number | null;
@@ -151,6 +163,13 @@ export interface AudioVerificationResponse {
   sectionId: Uuid; resultLine: string | null; passed: boolean; tier: string | null;
   accessTokensRemaining: number; penaltyLabRequired: boolean;
   hardeningModuleAwarded: boolean; transcriptExpiresAt: IsoInstant | null;
+}
+export interface SubjectAttemptResponse {
+  id: Uuid; subjectId: Uuid; type: 'QUIZ' | 'BOSS_FIGHT'; state: string;
+  currentItem: string; resultLine: string | null;
+}
+export interface SubjectAudioResponse {
+  subjectId: Uuid; passed: boolean; resultLine: string | null;
 }
 export interface ProofRequest { quizScore: number; bossPassed: boolean; audioPassed: boolean; githubProofUrl: string; }
 export interface ReflectionResponse { id: Uuid; verificationId: Uuid; bulletOne: string; bulletTwo: string; }

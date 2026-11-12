@@ -16,7 +16,7 @@
 
 @if (!loading() && !error()) {
   <!-- Key Figures Grid -->
-  <div class="grid grid-cols-4 gap-[18px] mb-[26px] md:grid-cols-2 sm:grid-cols-1 mt-[26px]">
+  <div class="dashboard-metrics mt-[26px] mb-[26px]">
 
     <!-- Verified Skills -->
     <section class="workspace-card workspace-card--compact workspace-card--interactive !px-0 !py-0">
@@ -109,8 +109,11 @@
                    class="w-fit text-[#14c8ff] hover:text-white transition-colors outline-none focus:outline-none">
                   {{ path.displayName }} <span class="text-[#158d46]">/{{ path.code }}</span>
                 </a>
-                <span class="text-[11px] text-[#158d46]">{{ count(path) }} verified skills</span>
+                 <span class="text-[11px] text-[#8bd7a7]">{{ count(path) }} verified skills</span>
               </div>
+              @if (path.relatedCertificates?.length) {
+                <p class="path-certificates">Certificate goals: {{ path.relatedCertificates?.join(' · ') }}</p>
+              }
             }
           </div>
         }
@@ -146,7 +149,7 @@
          [attr.data-open]="evidenceQueueExpanded()"
          aria-hidden="{{ !evidenceQueueExpanded() }}">
       <div class="min-h-0 overflow-hidden">
-        <p class="m-0 text-[10px] text-[#135b33]">[EVIDENCE ITEMS APPEAR HERE]</p>
+        <p class="m-0 text-[12px] text-[#8bd7a7]">Your active verification and review queue</p>
         @if (!loading() && !error()) {
           <p class="text-sm text-amber-300/80 mt-2">
             Due encounters: {{ encounters().length }}

@@ -14,11 +14,18 @@ describe('Terminal feature views', () => {
     'paths', 'subjects', 'sections', 'verifiedSkills', 'dueEncounters', 'certificates',
     'createSection', 'createSubject', 'updateSubject', 'importPack', 'generateAttempt', 'changeEncounter', 'audio',
     'packs', 'attempts', 'proof', 'reflection', 'semiFinal', 'syncStatuses',
+    'subjectAttempts', 'subjectAudio', 'subjectVerification',
   ]);
   beforeEach(() => {
     api.paths.and.returnValue(of([{ id: 'p1', code: 'AI', displayName: 'AI', description: '', relatedCertificates: [] }]));
     api.subjects.and.returnValue(of([]));
     api.sections.and.returnValue(of([]));
+    api.subjectAttempts.and.returnValue(of([]));
+    api.subjectAudio.and.returnValue(of({ subjectId: 'id', passed: false, resultLine: null }));
+    api.subjectVerification.and.callFake(id => of({
+      id, pathId: 'p1', name: 'Owned', fusion: null, difficulty: null, studyHours: null, pathPlacement: 'INSIDE',
+      verification: { quizPassed: false, bossFightPassed: false, audioPassed: false, cleared: false, loreUnlocked: false, unlocked: true },
+    }));
     api.verifiedSkills.and.returnValue(of([]));
     api.dueEncounters.and.returnValue(of([]));
     api.audio.and.returnValue(throwError(() => new ApiFailure('missing', 'The requested resource was not found.', 404, null, null)));
