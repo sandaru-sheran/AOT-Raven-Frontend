@@ -1,0 +1,13 @@
+.dashboard-overview { gap: 20px; }
+.dashboard-overview .rv-card { margin: 0; }
+.dashboard-overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.dashboard-overview h2 { margin: 0; color: white; font-size: 20px; font-weight: 600; }
+.dashboard-overview-list { margin: 12px 0 0; padding-left: 20px; color: var(--rv-body); line-height: 1.8; }
+.dashboard-currency { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.dashboard-currency select { padding: 6px 10px; border: 1px solid var(--rv-line); background: #020805; color: var(--rv-text); font: inherit; }
+.dashboard-currency select:focus-visible, .dashboard-path:focus-visible { outline: 1px solid var(--rv-green); outline-offset: 3px; }
+.dashboard-overview .dashboard-path { color: inherit; text-decoration: none; cursor: pointer; }
+.dashboard-overview .dashboard-path:hover .rv-hd { color: var(--rv-green); }
+.dashboard-path .rv-hd { cursor: inherit; }
+@media (max-width: 800px) { .dashboard-overview-grid { grid-template-columns: 1fr; } }
+@media (max-width: 540px) { .dashboard-path .rv-head { align-items: stretch; flex-direction: column; } .dashboard-path .rv-progress { width: 100%; } }

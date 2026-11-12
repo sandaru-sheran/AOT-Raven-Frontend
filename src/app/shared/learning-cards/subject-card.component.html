@@ -1,0 +1,42 @@
+<section class="rv-card rv-card-narrow" aria-label="Subject card">
+  <div class="rv-head">
+    <div class="rv-stack">
+      <button type="button" class="rv-hd title" (click)="toggleCard()" [attr.aria-expanded]="open()"><span class="rv-chev" [class.open]="open()" aria-hidden="true">›</span>{{ subject().name }}</button>
+      <div class="rv-lbl rv-sub">{{ learningSubject().skillIds.length }} skills · {{ learningSubject().sections.length }} sections · weight {{ learningSubject().weight }} of {{ pathCode() }}</div>
+    </div>
+    <div class="rv-progress rv-progress-small" role="progressbar" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100" aria-label="Subject progress">
+      <div class="rv-lbl rv-progress-top"><span>Progress</span><span class="rv-val">{{ percent() === null ? '—' : percent() + '%' }}</span></div>
+      <div class="rv-bars"><div class="rv-bar rv-bar-full"><div class="rv-fill" [style.width.%]="percent() ?? 0"></div></div></div>
+    </div>
+  </div>
+  @if (open()) {
+    <div class="rv-col">
+      <div class="rv-block"><button type="button" class="rv-hd" (click)="togglePanel('description')" [attr.aria-expanded]="panelOpen('description')"><span class="rv-chev" [class.open]="panelOpen('description')" aria-hidden="true">›</span>Description</button>
+        @if (panelOpen('description')) { <div class="rv-text rv-indent">{{ learningSubject().description || 'No description available.' }}</div> }
+      </div>
+      <div class="rv-block"><button type="button" class="rv-hd" (click)="togglePanel('skills')" [attr.aria-expanded]="panelOpen('skills')"><span class="rv-chev" [class.open]="panelOpen('skills')" aria-hidden="true">›</span>Skills</button>
+        @if (panelOpen('skills')) { <div class="rv-chips rv-indent rv-block-content">
+          @for (skill of skills(); track skill.id) { <span class="rv-sk" [class.ok]="skill.isVerified" [class.locked]="!skill.isVerified" [class.t1]="skill.tier === 1" [class.t2]="skill.tier === 2" [class.t3]="skill.tier === 3" [class.t4]="skill.tier === 4">{{ skill.name }}</span> }
+          @empty { <span class="rv-text">No skill metadata available yet.</span> }
+        </div> }
+      </div>
+      <div class="rv-block"><button type="button" class="rv-hd" (click)="togglePanel('sections')" [attr.aria-expanded]="panelOpen('sections')"><span class="rv-chev" [class.open]="panelOpen('sections')" aria-hidden="true">›</span>Sections</button>
+        @if (panelOpen('sections')) { <div class="rv-indent rv-block-content">
+          @for (section of learningSubject().sections; track section.id) { <div class="rv-row" [class.done]="section.isCompleted" [class.todo]="!section.isCompleted"><span>{{ section.name }}</span><span>{{ section.weight }}%</span></div> }
+          @empty { <span class="rv-text">No sections available yet.</span> }
+        </div> }
+      </div>
+      <div class="rv-block"><button type="button" class="rv-hd" (click)="togglePanel('boss')" [attr.aria-expanded]="panelOpen('boss')"><span class="rv-chev" [class.open]="panelOpen('boss')" aria-hidden="true">›</span>Semi-Final Boss</button>
+        @if (panelOpen('boss')) { <div class="rv-indent rv-block-content"><p class="rv-lbl">{{ learningSubject().isSemiFinalBossDefeated ? (bossDemo() ? 'Demo approved' : 'Verified') : 'Awaiting approval' }}</p><app-mock-verification kind="Semi-Final Boss" [target]="learningSubject().name" (approved)="approveBoss()" /></div> }
+      </div>
+      <div class="rv-block"><button type="button" class="rv-hd" (click)="togglePanel('audio')" [attr.aria-expanded]="panelOpen('audio')"><span class="rv-chev" [class.open]="panelOpen('audio')" aria-hidden="true">›</span>Subject Audio Verification</button>
+        @if (panelOpen('audio')) { <div class="rv-indent rv-block-content"><p class="rv-lbl">{{ learningSubject().isAudioVerified ? (audioDemo() ? 'Demo approved' : 'Verified') : 'Awaiting approval' }}</p><app-mock-verification kind="Subject Audio Verification" [target]="learningSubject().name" (approved)="approveAudio($event)" /></div> }
+      </div>
+      <div class="rv-foot">
+        @if (accessible()) {
+          <a class="rv-btn" [routerLink]="['/subjects', pathCode() || subject().pathId, subject().id]">View Sections →</a>
+        } @else { <span class="rv-text">Locked: clear the previous Subject.</span> }
+      </div>
+    </div>
+  }
+</section>

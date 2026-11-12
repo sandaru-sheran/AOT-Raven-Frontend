@@ -1,0 +1,67 @@
+@if (path(); as current) {
+  <section class="rv-card" aria-label="Learning path">
+    <div class="rv-head">
+      <div class="rv-stack">
+        <button type="button" class="rv-hd title" (click)="togglePath()" [attr.aria-expanded]="pathOpen()">
+          <span class="rv-chev" [class.open]="pathOpen()" aria-hidden="true">›</span><span>{{ learningPath()?.name }}</span>
+        </button>
+        <div class="rv-lbl rv-sub">{{ learningPath()?.skills?.length }} skills · {{ learningPath()?.subjects?.length }} subjects</div>
+      </div>
+      <div class="rv-progress" role="progressbar" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100" aria-label="Path progress">
+        <div class="rv-lbl rv-progress-top"><span>Progress</span><span class="rv-val">{{ percent() === null ? '—' : percent() + '%' }}</span></div>
+        <div class="rv-bars">
+          @for (subject of learningPath()?.subjects ?? []; track subject.id) {
+            <div class="rv-bar" [style.flex-grow]="width(subject)" [attr.aria-label]="subject.name">
+              <div class="rv-fill" [style.width.%]="subject.progressPercentage"></div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+    @if (pathOpen()) {
+      <div class="rv-col">
+        <div class="rv-block">
+          <button type="button" class="rv-hd" (click)="togglePanel('description')" [attr.aria-expanded]="panelOpen('description')"><span class="rv-chev" [class.open]="panelOpen('description')" aria-hidden="true">›</span>Description</button>
+          @if (panelOpen('description')) { <div class="rv-text rv-indent">{{ learningPath()?.description || 'No description available.' }}</div> }
+        </div>
+        <div class="rv-block">
+          <button type="button" class="rv-hd" (click)="togglePanel('subjects')" [attr.aria-expanded]="panelOpen('subjects')"><span class="rv-chev" [class.open]="panelOpen('subjects')" aria-hidden="true">›</span>Subjects</button>
+          @if (panelOpen('subjects')) {
+            <div class="rv-subject-grid rv-indent">
+              @for (subject of learningPath()?.subjects ?? []; track subject.id) {
+                <a class="rv-listrow rv-list-button" [routerLink]="['/subjects', current.code, subject.id]">
+                  <span>{{ subject.name }}</span><span class="rv-val">{{ subject.progressPercentage }}%</span>
+                </a>
+              } @empty { <span class="rv-text">No subjects available yet.</span> }
+            </div>
+          }
+        </div>
+        <div class="rv-block">
+          <button type="button" class="rv-hd" (click)="togglePanel('skills')" [attr.aria-expanded]="panelOpen('skills')"><span class="rv-chev" [class.open]="panelOpen('skills')" aria-hidden="true">›</span>Skills</button>
+          @if (panelOpen('skills')) {
+            <div class="rv-skills-panel rv-indent">
+              <div class="rv-legend"><span>Tier</span><span class="rv-sk sm ok t1">T1</span><span class="rv-sk sm ok t2">T2</span><span class="rv-sk sm ok t3">T3</span><span class="rv-sk sm ok t4">T4</span><span>State</span><span class="rv-sk sm ok t2">Verified</span><span class="rv-sk sm locked">Locked</span></div>
+              <div class="rv-chips">
+                @for (skill of skills(); track skill.id) {
+                  <button type="button" class="rv-sk" [class.ok]="skill.isVerified" [class.locked]="!skill.isVerified" [class.t1]="skill.tier === 1" [class.t2]="skill.tier === 2" [class.t3]="skill.tier === 3" [class.t4]="skill.tier === 4" [class.sel]="selectedSkill() === skill.id || (!selectedSkill() && skills()[0].id === skill.id)" [attr.aria-pressed]="selectedSkill() === skill.id || (!selectedSkill() && skills()[0].id === skill.id)" (click)="selectedSkill.set(skill.id)"><span class="nm">{{ skill.name }}</span></button>
+                } @empty { <span class="rv-text">No skill metadata available yet.</span> }
+              </div>
+              @if (currentSkill(); as skill) {
+                <div class="rv-detail" aria-live="polite">
+                  <div class="rv-lbl rv-command">$ inspect {{ cmd(skill.name) }}</div>
+                  <div class="rv-text">{{ skill.description || 'Skill description not available from the curriculum API.' }}</div>
+                   <div class="rv-lbl rv-detail-state"><span class="rv-tc" [class.t1]="skill.tier === 1" [class.t2]="skill.tier === 2" [class.t3]="skill.tier === 3" [class.t4]="skill.tier === 4">Tier {{ skill.tier }}</span><span>{{ skill.isVerified ? 'Verified' : 'Locked' }}</span></div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+        <div class="rv-block">
+          <button type="button" class="rv-hd" (click)="togglePanel('boss')" [attr.aria-expanded]="panelOpen('boss')"><span class="rv-chev" [class.open]="panelOpen('boss')" aria-hidden="true">›</span>Final Boss</button>
+          @if (panelOpen('boss')) { <div class="rv-indent rv-block-content"><p class="rv-lbl">{{ learningPath()?.isFinalBossDefeated ? (finalBossDemo() ? 'Demo approved' : 'Verified') : 'Awaiting approval' }}</p><app-mock-verification kind="Final Boss" [target]="learningPath()?.name ?? ''" (approved)="approveFinalBoss($event)" /></div> }
+        </div>
+        <div class="rv-foot"><a class="rv-btn" [routerLink]="['/subjects', current.code]">View Subjects →</a></div>
+      </div>
+    }
+  </section>
+}

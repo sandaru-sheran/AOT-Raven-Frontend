@@ -75,11 +75,19 @@ describe('Session boundary', () => {
     TestBed.flushEffects();
     await navigation;
     expect(TestBed.inject(Router).url).toBe('/dashboard');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Mission control');
-    for (const url of ['/api/v1/curriculum/paths', '/api/v1/curriculum/subjects', '/api/v1/career-sheet/skills', '/api/v1/encounters/due']) {
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Overview');
+    for (const url of ['/api/v1/curriculum/paths', '/api/v1/curriculum/subjects', '/api/v1/career-sheet/skills']) {
       const req = http.expectOne(url);
       expect(req.request.withCredentials).toBeTrue();
       req.flush([]);
+    }
+    for (const [url, response] of [
+      ['/api/v1/prefs', { currency: 'USD' }],
+      ['/api/v1/job-check/latest', null],
+    ] as const) {
+      const req = http.expectOne(url);
+      expect(req.request.withCredentials).toBeTrue();
+      req.flush(response);
     }
   });
 

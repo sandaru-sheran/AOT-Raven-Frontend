@@ -71,11 +71,20 @@ describe('Offline Stage 9 browser/API boundary', () => {
     protectedRequest.flush([]);
     await protectedRead;
     await harness.navigateByUrl('/dashboard');
-    for (const url of ['/api/v1/curriculum/paths', '/api/v1/curriculum/subjects', '/api/v1/career-sheet/skills', '/api/v1/encounters/due']) {
+    for (const url of ['/api/v1/curriculum/paths', '/api/v1/curriculum/subjects', '/api/v1/career-sheet/skills']) {
       const request = http.expectOne(url);
       expect(request.request.headers.has('Authorization')).toBeFalse();
       expect(request.request.withCredentials).toBeTrue();
       request.flush([]);
+    }
+    for (const [url, response] of [
+      ['/api/v1/prefs', { currency: 'USD' }],
+      ['/api/v1/job-check/latest', null],
+    ] as const) {
+      const request = http.expectOne(url);
+      expect(request.request.headers.has('Authorization')).toBeFalse();
+      expect(request.request.withCredentials).toBeTrue();
+      request.flush(response);
     }
     const logout = firstValueFrom(TestBed.inject(Session).logout());
     expect(TestBed.inject(Session).signedIn()).toBeTrue();

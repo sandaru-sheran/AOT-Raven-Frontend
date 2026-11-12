@@ -6,6 +6,12 @@
       <p>Free mode copies a grounded Prompt Pack and imports the complete external chat history as audit evidence. Imported chat text is evidence only; it is not treated as a cleared Section unless a server response accepts it.</p>
       <div class="actions"><button type="button" (click)="copyPromptPack()">[ 📋 COPY PROMPT PACK ]</button><button type="button" (click)="openChatImport()">[ 📥 PASTE CHAT HISTORY &amp; RESULT ]</button></div>
       @if (workflowMessage()) { <p class="success" role="status">{{ workflowMessage() }}</p> }
+      <div class="rv-block"><button type="button" class="rv-hd" (click)="toggleEvaluation('quiz')" [attr.aria-expanded]="evaluationOpen('quiz')"><span class="rv-chev" [class.open]="evaluationOpen('quiz')" aria-hidden="true">›</span>Quiz</button>
+        @if (evaluationOpen('quiz')) { <div class="rv-indent rv-block-content"><app-mock-verification kind="Section Quiz" [target]="sectionName()" /></div> }
+      </div>
+      <div class="rv-block"><button type="button" class="rv-hd" (click)="toggleEvaluation('audio')" [attr.aria-expanded]="evaluationOpen('audio')"><span class="rv-chev" [class.open]="evaluationOpen('audio')" aria-hidden="true">›</span>Audio Verification</button>
+        @if (evaluationOpen('audio')) { <div class="rv-indent rv-block-content"><app-mock-verification kind="Section Audio Verification" [target]="sectionName()" /></div> }
+      </div>
     </section>
     <section class="workspace-card"><h2 class="workspace-heading">AOTR-PACK import</h2>
       <p>Paste the exact AOTR-PACK v1 content. Server validation checks headers, headings, source tags and URLs; local text is never trusted as proof.</p>
@@ -18,7 +24,6 @@
       @if (packsLoading()) { <p role="status">Loading saved Packs…</p> }
       @for (current of packs(); track current.id) { <p class="success" role="status">Pack revision {{ current.revision }} · {{ current.retired ? 'RETIRED' : 'CURRENT' }}</p>
         <pre class="pack-text">{{ current.content }}</pre> }
-      <p class="warning">YouTube playback is disabled pending privacy/consent approval. No third-party embed is loaded.</p>
     </section>
     <section class="workspace-card"><h2 class="workspace-heading">On-demand Quiz &amp; Boss Fight</h2>
       <p>One generated item per request; answers are not multiple choice. Submit the exact result line returned by your evaluation. An active attempt is not replaced by a new click, and only server-scored attempt state is displayed as progress.</p>

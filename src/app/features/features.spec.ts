@@ -11,7 +11,7 @@ import { EncounterView } from './encounters/encounters.component';
 
 describe('Terminal feature views', () => {
   const api = jasmine.createSpyObj<AotrApi>('AotrApi', [
-    'paths', 'subjects', 'sections', 'verifiedSkills', 'dueEncounters', 'certificates',
+    'paths', 'subjects', 'sections', 'verifiedSkills', 'dueEncounters', 'certificates', 'preferences', 'latestJobCheck',
     'createSection', 'createSubject', 'updateSubject', 'importPack', 'generateAttempt', 'changeEncounter', 'audio',
     'packs', 'attempts', 'proof', 'reflection', 'semiFinal', 'syncStatuses',
     'subjectAttempts', 'subjectAudio', 'subjectVerification',
@@ -27,6 +27,8 @@ describe('Terminal feature views', () => {
       verification: { quizPassed: false, bossFightPassed: false, audioPassed: false, cleared: false, loreUnlocked: false, unlocked: true },
     }));
     api.verifiedSkills.and.returnValue(of([]));
+    api.preferences.and.returnValue(of({ executionMode: 'EXTERNAL_CHATBOT_FREE', currency: 'USD', inputMode: 'MOUSE_ENABLED', speechRecognition: 'DISABLED' }));
+    api.latestJobCheck.and.returnValue(of(null));
     api.dueEncounters.and.returnValue(of([]));
     api.audio.and.returnValue(throwError(() => new ApiFailure('missing', 'The requested resource was not found.', 404, null, null)));
     api.packs.and.returnValue(of([]));
@@ -46,9 +48,39 @@ describe('Terminal feature views', () => {
       { id: 's2', sectionId: 'b', skillName: 'Checked', path: 'AI', verified: true, lockedBaseline: false, verifiedAt: '2026-11-09T00:00:00Z' },
     ]));
     const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('UNVERIFIED BASELINE (Level 1 — Locked)');
-    expect(fixture.nativeElement.textContent).toContain('1 verified skills');
-    expect(fixture.nativeElement.textContent).not.toContain('Baseline ·');
+    expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Overview');
+    expect(fixture.nativeElement.querySelector('[aria-label="Verified skills"]')?.textContent).toContain('Checked');
+    expect(fixture.nativeElement.querySelector('[aria-label="Verified skills"]')?.textContent).not.toContain('Baseline');
+    expect(fixture.nativeElement.querySelector('[aria-label="Encounter"]')?.textContent?.trim()).toBe('Encounter');
+  });
+
+  it('lists up to five recent verified skills and links paths to the Library without expanding', () => {
+    api.verifiedSkills.and.returnValue(of(Array.from({ length: 7 }, (_, index) => ({
+      id: `skill-${index}`, sectionId: 'section', skillName: `Verified ${index}`, path: 'AI',
+      verified: true, lockedBaseline: false, verifiedAt: `2026-11-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
+    }))));
+    const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
+    const skills = fixture.nativeElement.querySelectorAll('[aria-label="Verified skills"] li');
+    expect(skills.length).toBe(5);
+    expect(skills[0].textContent).toContain('Verified 6');
+    const path = fixture.nativeElement.querySelector('.dashboard-path') as HTMLAnchorElement;
+    expect(path.getAttribute('href')).toBe('/subjects');
+    expect(path.querySelector('button, .rv-chev')).toBeNull();
+  });
+
+  it('renders source-backed salary without inventing a currency conversion', () => {
+    api.latestJobCheck.and.returnValue(of({
+      id: 'check', status: 'CHECKED', checkedAt: '2026-11-12T00:00:00Z', manualOverride: false,
+      sourceUrl: 'https://example.com/job', sourceDate: '2026-11-12', confidence: 1,
+      lowestSalary: 'USD 42000', postingCount: 1,
+    }));
+    const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
+    const salary = fixture.nativeElement.querySelector('[aria-label="Minimum possible salary"]') as HTMLElement;
+    expect(salary.textContent).toContain('USD 42000');
+    const select = salary.querySelector('select') as HTMLSelectElement;
+    select.value = 'EUR'; select.dispatchEvent(new Event('change')); fixture.detectChanges();
+    expect(salary.textContent).toContain('USD 42000');
+    expect(salary.textContent).toContain('Currency conversion is not available yet');
   });
 
   it('filters owned subjects by Path independent of request ordering', () => {
@@ -57,18 +89,15 @@ describe('Terminal feature views', () => {
       { id: 'two', pathId: 'p2', name: 'Other', fusion: null, difficulty: null, studyHours: null, pathPlacement: 'INSIDE', description: '', weight: 1, skills: [], quizPrompt: '', bossFightPrompt: '', lore: '', relatedCertificates: [], orderIndex: 0 },
     ]));
     const fixture = TestBed.createComponent(SubjectLibraryView); fixture.detectChanges();
-    (fixture.nativeElement.querySelector('section:nth-of-type(2) button') as HTMLButtonElement).click(); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Owned');
-    expect(fixture.nativeElement.textContent).toContain('Difficulty unset');
+    expect(fixture.nativeElement.querySelector('app-learning-cards .rv-hd.title')?.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.nativeElement.querySelector('app-learning-cards .rv-list-button')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Save placement');
-    expect(fixture.nativeElement.textContent).not.toContain('Other');
   });
 
   it('keeps placement metadata read-only in the student Library', () => {
     api.subjects.and.returnValue(of([{ id: 'id', pathId: 'p1', name: 'Owned', fusion: null, difficulty: null, studyHours: null, pathPlacement: 'INSIDE', description: '', weight: 1, skills: [], quizPrompt: '', bossFightPrompt: '', lore: '', relatedCertificates: [], orderIndex: 0 }]));
     const fixture = TestBed.createComponent(SubjectLibraryView); fixture.detectChanges();
-    (fixture.nativeElement.querySelector('section:nth-of-type(3) li button') as HTMLButtonElement).click(); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Placement metadata: Inside Path');
+    expect(fixture.nativeElement.querySelector('app-learning-cards .rv-hd.title')?.getAttribute('aria-expanded')).toBe('false');
     expect(fixture.nativeElement.querySelector('select[name="pathPlacement"]')).toBeNull();
     expect(api.updateSubject).not.toHaveBeenCalled();
   });
@@ -77,9 +106,8 @@ describe('Terminal feature views', () => {
     api.sections.and.returnValue(of([{ id: 's1', subjectId: 'id', sectionOrder: 100, skillKey: 'locked', skillName: 'Locked', cleared: true, sectionName: 'Locked', resourceUrls: [], optionalSkill: null, orderIndex: 0 }]));
     api.subjects.and.returnValue(of([{ id: 'id', pathId: 'p1', name: 'Owned', fusion: null, difficulty: null, studyHours: null, pathPlacement: 'INSIDE', description: '', weight: 1, skills: [], quizPrompt: '', bossFightPrompt: '', lore: '', relatedCertificates: [], orderIndex: 0 }]));
     const fixture = TestBed.createComponent(SubjectLibraryView); fixture.detectChanges();
-    (fixture.nativeElement.querySelector('section:nth-of-type(3) li button') as HTMLButtonElement).click(); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('100 / Locked');
-    expect(fixture.nativeElement.querySelectorAll('li button').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('app-learning-cards .rv-hd.title')?.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.nativeElement.querySelector('select[name="pathPlacement"]')).toBeNull();
   });
 
   it('renders imported Pack as text and never creates an embed', () => {

@@ -1,0 +1,137 @@
+<div id="learning-sections" class="rv-section-list" aria-label="Learning sections">
+  @for (section of learningSections(); track section.id) {
+    <section class="rv-card" [class.done]="section.isCompleted" [class.todo]="!section.isCompleted" [attr.aria-label]="section.name + ' section'">
+      <div class="rv-head">
+        <div class="rv-stack">
+          <button type="button" class="rv-hd title sm" (click)="toggleCard(section.id)" [attr.aria-expanded]="cardOpen(section.id)" [attr.aria-label]="'Toggle ' + section.name + ' section'"><span class="rv-chev" [class.open]="cardOpen(section.id)" aria-hidden="true">›</span>{{ section.name }}</button>
+          <div class="rv-lbl rv-st rv-sub sm" [class.done]="section.isCompleted" [class.todo]="!section.isCompleted">{{ section.isCompleted ? 'Verified' : 'Not verified' }}</div>
+        </div>
+        <div class="rv-lbl">Weight <span class="rv-val">{{ section.weight }}%</span></div>
+      </div>
+      
+      @if (cardOpen(section.id)) {
+      <div class="rv-col">
+        
+        <!-- Description Panel -->
+        <div class="rv-block">
+          <button type="button" class="rv-hd" (click)="togglePanel(section.id, 'description')" [attr.aria-expanded]="panelOpen(section.id, 'description')"><span class="rv-chev" [class.open]="panelOpen(section.id, 'description')" aria-hidden="true">›</span>Description</button>
+          @if (panelOpen(section.id, 'description')) { <div class="rv-text rv-indent rv-block-content">{{ section.description || 'No section description available yet.' }}</div> }
+        </div>
+        
+        <!-- Skills Panel -->
+        <div class="rv-block">
+          <button type="button" class="rv-hd" (click)="togglePanel(section.id, 'skills')" [attr.aria-expanded]="panelOpen(section.id, 'skills')"><span class="rv-chev" [class.open]="panelOpen(section.id, 'skills')" aria-hidden="true">›</span>Skills</button>
+          @if (panelOpen(section.id, 'skills')) {
+          <div class="rv-chips rv-indent rv-block-content">
+            @for (skill of skillFor(section); track skill.id) { <span class="rv-sk" [class.ok]="skill.isVerified" [class.locked]="!skill.isVerified" [class.t1]="skill.tier === 1" [class.t2]="skill.tier === 2" [class.t3]="skill.tier === 3" [class.t4]="skill.tier === 4">{{ skill.name }}</span> }
+            @empty { <span class="rv-text">No skill metadata available yet.</span> }
+          </div>
+          }
+        </div>
+        
+        <!-- Resources Panel -->
+        <div class="rv-block tight">
+          <button type="button" class="rv-hd" (click)="togglePanel(section.id, 'resources')" [attr.aria-expanded]="panelOpen(section.id, 'resources')"><span class="rv-chev" [class.open]="panelOpen(section.id, 'resources')" aria-hidden="true">›</span>Resources</button>
+          @if (panelOpen(section.id, 'resources')) {
+          <div class="rv-indent rv-block-content">
+            @for (resource of section.resources; track resource.id) {
+              <div class="rv-res" [class.on]="resourceOpen(section.id, resource.id)">
+                @if (expandable(resource.url)) { <button type="button" class="rv-ibtn" [class.on]="resourceOpen(section.id, resource.id)" (click)="toggleResource(section.id, resource.id)" [attr.aria-expanded]="resourceOpen(section.id, resource.id)" [attr.aria-label]="'Toggle ' + resource.type + ' resource at ' + resource.metaText">{{ resource.type === 'pdf' ? '▤' : '▶' }}</button> }
+                <span class="rv-resource-text"><strong>{{ resource.title }}</strong><span class="rv-lbl">{{ resource.metaText }}</span></span>
+                <a class="rv-ibtn" [href]="resource.url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Open resource at ' + resource.metaText + ' in a new tab'">↗</a>
+              </div>
+              @if (resource.playlistItems?.length) { @for (item of resource.playlistItems; track item.title) { <p class="rv-lbl">{{ item.title }} · {{ item.duration }}</p> } }
+              
+              @if (resourceOpen(section.id, resource.id)) {
+                <div class="rv-resource-preview">
+                  @if (isDirectVideo(resource.url)) {
+                    <video class="rv-native-player" [src]="resource.url" controls preload="none">Your browser does not support video playback.</video>
+                  } @else if (isYouTube(resource.url)) {
+                    <iframe class="rv-native-player" style="aspect-ratio: 16/9; width: 100%; border: none;"
+                            [src]="getYouTubeEmbedUrl(resource.url)" [title]="resource.title"
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+                            allowfullscreen></iframe>
+                    <p class="rv-lbl">If the video cannot play here, use the ↗ link above to open it on YouTube.</p>
+                  } @else {
+                    <div class="rv-player">
+                      <div class="rv-player-stage">
+                        <span class="rv-player-icon" aria-hidden="true">{{ resource.type === 'pdf' ? '▤' : '▶' }}</span>
+                        <span class="rv-lbl">{{ resource.type === 'pdf' ? 'Open the PDF in a new tab to read it.' : 'Open the link in a new tab.' }}</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            } @empty { <p class="rv-text">No resources available yet.</p> }
+          </div>
+          }
+        </div>
+        
+        <!-- Quiz Panel -->
+        <div class="rv-block">
+          <button type="button" class="rv-hd" (click)="togglePanel(section.id, 'quiz')" [attr.aria-expanded]="panelOpen(section.id, 'quiz')"><span class="rv-chev" [class.open]="panelOpen(section.id, 'quiz')" aria-hidden="true">›</span>Quiz</button>
+          @if (panelOpen(section.id, 'quiz')) { 
+            <div class="rv-indent rv-block-content">
+              <div class="rv-detail">
+                <p class="rv-text"><strong>Challenge:</strong> {{ section.challengeQuestion || 'No challenge question assigned.' }}</p>
+                
+                <div class="rv-stack" style="margin-top: 12px;">
+                  <button type="button" class="rv-btn" style="width: fit-content;" (click)="copyPrompt(section.challengeQuestion, 'written quiz')">
+                    1. Copy AI Prompt
+                  </button>
+                  
+                  <div class="rv-field" style="display: flex; gap: 10px; margin-top: 8px;">
+                    <input type="text" placeholder="2. Paste verification token..." 
+                           (input)="updateToken(section.id, 'quiz', $event)" 
+                           [disabled]="section.isQuizVerified" style="flex: 1;">
+                    <button type="button" class="rv-btn" 
+                            (click)="approveQuiz(section.id)" 
+                            [disabled]="!hasToken(section.id, 'quiz') || section.isQuizVerified">
+                      Verify
+                    </button>
+                  </div>
+                </div>
+                
+                <p class="rv-lbl" style="margin-top: 12px;">Status: <span [class.done]="section.isQuizVerified" [class.todo]="!section.isQuizVerified">{{ section.isQuizVerified ? 'Verified' : 'Awaiting approval' }}</span></p>
+              </div>
+            </div> 
+          }
+        </div>
+        
+        <!-- Audio Panel -->
+        <div class="rv-block">
+          <button type="button" class="rv-hd" (click)="togglePanel(section.id, 'audio')" [attr.aria-expanded]="panelOpen(section.id, 'audio')"><span class="rv-chev" [class.open]="panelOpen(section.id, 'audio')" aria-hidden="true">›</span>Audio Verification</button>
+          @if (panelOpen(section.id, 'audio')) { 
+            <div class="rv-indent rv-block-content">
+              <div class="rv-detail">
+                <p class="rv-text"><strong>Topic:</strong> {{ section.audioTopicPrompt || 'No audio topic assigned.' }}</p>
+                
+                <div class="rv-stack" style="margin-top: 12px;">
+                  <button type="button" class="rv-btn" style="width: fit-content;" (click)="copyPrompt(section.audioTopicPrompt, 'audio explanation')">
+                    1. Copy AI Prompt
+                  </button>
+                  
+                  <div class="rv-field" style="display: flex; gap: 10px; margin-top: 8px;">
+                    <input type="text" placeholder="2. Paste verification token..." 
+                           (input)="updateToken(section.id, 'audio', $event)" 
+                           [disabled]="section.isAudioVerified" style="flex: 1;">
+                    <button type="button" class="rv-btn" 
+                            (click)="approveAudio(section.id, 'verified-audio.mp3')" 
+                            [disabled]="!hasToken(section.id, 'audio') || section.isAudioVerified">
+                      Verify
+                    </button>
+                  </div>
+                </div>
+                
+                <p class="rv-lbl" style="margin-top: 12px;">Status: <span [class.done]="section.isAudioVerified" [class.todo]="!section.isAudioVerified">{{ section.isAudioVerified ? 'Verified' : 'Awaiting approval' }}</span></p>
+              </div>
+            </div> 
+          }
+        </div>
+        
+      </div>
+      }
+    </section>
+  }
+</div>

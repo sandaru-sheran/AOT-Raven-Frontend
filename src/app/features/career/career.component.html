@@ -9,7 +9,7 @@
       @for (tier of [['ARCHITECT', 'T4'], ['ADVANCED', 'T3'], ['INTERMEDIATE', 'T2'], ['BASIC', 'T1']]; track tier[0]) {
         <section class="workspace-card"><h2 class="workspace-heading">{{ tier[1] }} · {{ tier[0] }}</h2>
           <ul class="list">@for (skill of grouped(tier[0]); track skill.id) {
-            <li [style.border-left-color]="'rgb(var(--tier-' + tier[0].toLowerCase() + '-rgb))'"><span class="success">VERIFIED</span> · [T{{ skill.weight || '1' }} · {{ skill.grade || tier[0] }}] {{ skill.skillName }} · {{ skill.path }} @if (skill.clearanceQuality === 'FLAWLESS') { <span>[★ FLAWLESS]</span> }</li>
+            <li><span class="rv-sk ok" [class.t1]="(skill.grade || tier[0]) === 'BASIC'" [class.t2]="(skill.grade || tier[0]) === 'INTERMEDIATE'" [class.t3]="(skill.grade || tier[0]) === 'ADVANCED'" [class.t4]="(skill.grade || tier[0]) === 'ARCHITECT'">{{ skill.skillName }}</span> · {{ skill.path }} @if (skill.clearanceQuality === 'FLAWLESS') { <span>[★ FLAWLESS]</span> }</li>
           } @empty { <li class="muted">No verified skills in this tier.</li> }</ul>
         </section>
       }

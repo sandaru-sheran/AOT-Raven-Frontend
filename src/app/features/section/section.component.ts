@@ -7,11 +7,12 @@ import { ApiFailure } from '../../core/api/api-error';
 import { AudioVerificationResponse, GeneratedAttemptResponse, SourcePackResponse, VerificationResponse, ReflectionResponse } from '../../shared/models/api.models';
 import { failureMessage } from '../ui-state';
 import { InputModeService } from '../../core/input/input-mode.service';
+import { MockVerification } from '../../shared/learning-cards/mock-verification.component';
 
 @Component({
   selector: 'app-section-view',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, MockVerification],
   templateUrl: './section.component.html',
   styleUrl: './section.component.css'
 })
@@ -21,6 +22,12 @@ export class SectionView implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly routeChanges: Subscription;
   private get id(): string { return this.route.snapshot.paramMap.get('sectionId') || ''; }
+  protected readonly sectionName = signal('Section');
+  protected readonly openEvaluations = signal<Record<string, boolean>>({});
+  protected evaluationOpen(name: string): boolean { return this.openEvaluations()[name] ?? false; }
+  protected toggleEvaluation(name: string): void {
+    this.openEvaluations.update(current => ({ ...current, [name]: !this.evaluationOpen(name) }));
+  }
   protected packText = '';
   protected resultLine = '';
   protected transcript = '';
@@ -44,6 +51,7 @@ export class SectionView implements OnDestroy {
   protected readonly workflowMessage = signal('');
   constructor() {
     this.routeChanges = this.route.paramMap.subscribe(() => {
+      this.sectionName.set(history.state?.sectionName || this.id);
       this.pack.set(null); this.packs.set([]); this.packsLoading.set(true);
       this.attempt.set(null); this.attempts.set([]); this.attemptsLoading.set(true);
       this.proof.set(null); this.proofLoading.set(true); this.reflection.set(null);

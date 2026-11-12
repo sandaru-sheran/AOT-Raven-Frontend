@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 import { SubjectLibraryView } from '../../features/subject-library/subject-library.component';
+import { SubjectsView } from '../../features/subject-library/subjects-view.component';
+import { SectionsView } from '../../features/subject-library/sections-view.component';
 import { BuilderView } from '../../features/builder/builder.component';
 import { TerminalShell } from '../../layout/terminal-shell';
 import { WorkspaceView } from '../../layout/workspace-view';
@@ -27,6 +29,8 @@ export const routes: Routes = [
       { path: 'dashboard', canActivate: [authGuard, ambushLockGuard], component: Dashboard },
       { path: 'builder', canActivate: [authGuard, ambushLockGuard], component: BuilderView },
       { path: 'subjects', canActivate: [authGuard, ambushLockGuard], component: SubjectLibraryView },
+      { path: 'subjects/:pathCode', canActivate: [authGuard, ambushLockGuard], component: SubjectsView },
+      { path: 'subjects/:pathCode/:subjectId', canActivate: [authGuard, ambushLockGuard], component: SectionsView },
       { path: 'sections/:sectionId', canActivate: [authGuard, ambushLockGuard], component: SectionView },
       { path: 'career-sheet', canActivate: [authGuard, ambushLockGuard], component: CareerView },
       { path: 'certificates', canActivate: [authGuard, ambushLockGuard], component: CertificateView },

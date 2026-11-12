@@ -29,7 +29,7 @@ describe('Workspace routes', () => {
     await harness.navigateByUrl('/');
     expect(TestBed.inject(Router).url).toBe('/dashboard');
     expect(harness.routeNativeElement?.textContent).toContain('root@raven:~/dashboard$');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Mission control');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Overview');
     expect(harness.routeNativeElement?.querySelector('nav[aria-label="Primary navigation"]')).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('nav a.active')?.textContent?.trim()).toBe('[DASHBOARD]');
     expect(harness.routeNativeElement?.querySelector('a.skip')?.getAttribute('href')).toBe('#workspace');
@@ -54,7 +54,7 @@ describe('Workspace routes', () => {
   it('keeps the Library and section routes distinct', async () => {
     const harness = await RouterTestingHarness.create();
     for (const [url, title] of [
-      ['/subjects', 'Subject library'], ['/sections/456', 'Section operation'],
+      ['/subjects', 'Path Library'], ['/sections/456', 'Section operation'],
       ['/career-sheet', 'Career Sheet'], ['/certificates', 'Certificate evidence'],
       ['/encounters', 'Due encounters'], ['/job-check', 'Safety Floor'], ['/settings', 'System Preferences'],
     ]) {
@@ -63,11 +63,11 @@ describe('Workspace routes', () => {
     }
   });
 
-  it('does not route Path and Subject details away from the Library', async () => {
+  it('routes Path and Subject details to the dedicated views', async () => {
     const harness = await RouterTestingHarness.create();
-    for (const url of ['/paths/AI', '/subjects/123']) {
+    for (const [url, title] of [['/subjects/AI', 'AI subjects'], ['/subjects/AI/preview-ml', 'Machine Learning sections']]) {
       await harness.navigateByUrl(url);
-      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Command not found');
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(title);
     }
   });
 });

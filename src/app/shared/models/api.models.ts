@@ -78,7 +78,7 @@ export interface PathResponse {
 }
 export type SubjectPathPlacement = 'INSIDE' | 'OUTSIDE';
 export type SkillTier = 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | 'ARCHITECT';
-export interface SubjectSkill { name: string; tier: SkillTier; }
+export interface SubjectSkill { name: string; tier: SkillTier; description?: string | null; }
 export interface SubjectVerificationStatus {
   quizPassed: boolean;
   bossFightPassed: boolean;
@@ -108,6 +108,7 @@ export interface SectionResponse {
   skillName: string; cleared: boolean; difficultyTier?: string | null; weight?: number | null;
   sectionName?: string | null; resourceUrls?: string[] | null; optionalSkill?: string | null; orderIndex?: number | null;
   verificationCapabilities?: VerificationCapability[] | null; labRequired?: boolean | null; githubProofRequired?: boolean | null;
+  description?: string | null;
 }
 export interface SectionRequest {
   sectionOrder: number; skillKey: string; skillName: string;
