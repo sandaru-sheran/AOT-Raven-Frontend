@@ -82,7 +82,7 @@ export class SubjectCard {
     this.activePanel.update(current => current === panel ? null : panel);
   }
   protected approveBoss(): void { this.bossApproved.set(true); }
-  protected approveAudio(url: string | null): void { if (url) this.audioApproved.set(true); }
+  protected approveAudio(_url: string | null): void { this.audioApproved.set(true); }
 }
 
 @Component({

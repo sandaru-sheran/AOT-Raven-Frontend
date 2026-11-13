@@ -116,6 +116,9 @@ export class AotrApi {
   }
   packs(sectionId: Uuid) { return this.call(this.http.get<SourcePackResponse[]>(`${this.base}/sections/${encodeURIComponent(sectionId)}/packs`)); }
   verifiedSkills() { return this.call(this.http.get<CareerSkillResponse[]>(`${this.base}/career-sheet/skills`)); }
+  // Provisional dashboard contract: the backend returns a JSON string of roles / a JSON number for salary.
+  generateCareerRoles() { return this.call(this.http.post<string>(`${this.base}/career-sheet/roles/generate`, {})); }
+  calculateSalary(currency: string) { return this.call(this.http.post<number>(`${this.base}/career-sheet/salary/calculate`, { currency })); }
   certificates() { return this.call(this.http.get<CertificateResponse[]>(`${this.base}/certificates`)); }
   certificateEvidence() { return this.call(this.http.get<CertificateResponse[]>(`${this.base}/certificates/evidence`)); }
   submitCertificate(request: CertificateSubmissionRequest) { return this.call(this.http.post<CertificateResponse>(`${this.base}/certificates`, request)); }

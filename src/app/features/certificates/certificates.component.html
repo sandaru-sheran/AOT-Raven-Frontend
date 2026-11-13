@@ -2,11 +2,12 @@
   <p class="workspace-eyebrow">CREDENTIALS / EVIDENCE</p>
   <h1 class="workspace-title">Certificate evidence</h1>
   <p class="workspace-copy">Your server-backed certificate records. Curriculum certificate goals are metadata, not third-party verification or earned credentials.</p>
+  <p class="workspace-copy workspace-copy--secondary">Review recorded credentials below and open any linked evidence to inspect it.</p>
 </section>
 @if (loading()) { <p role="status">Loading credentials…</p> }
 @if (error()) { <p role="alert" class="error">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
 @if (!loading() && !error()) {
-  <section class="workspace-card workspace-card--topic">
+  <section class="workspace-card">
     <h2 class="workspace-heading">Recorded evidence</h2>
     @if (!certificates().length) { <p>No certificate evidence recorded yet.</p> }
     <ul class="list">

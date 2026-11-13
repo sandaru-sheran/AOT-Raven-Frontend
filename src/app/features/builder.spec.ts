@@ -45,7 +45,8 @@ describe('The Forge manual entry', () => {
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('The Forge');
     expect(fixture.nativeElement.querySelectorAll('form').length).toBe(0);
     expect(fixture.nativeElement.querySelectorAll('h2 > button[aria-expanded="false"]').length).toBe(3);
-    expect(fixture.nativeElement.querySelectorAll('.workspace-card--topic').length).toBe(4);
+    expect(fixture.nativeElement.querySelectorAll('.workspace-card--topic').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.workspace-card:not(.workspace-card--topic)').length).toBe(3);
     for (const name of ['Path', 'Subject', 'Section'] as const) {
       const button = Array.from(fixture.nativeElement.querySelectorAll('h2 > button') as NodeListOf<HTMLButtonElement>)
         .find(item => item.textContent?.includes(`Add ${name}`))!;

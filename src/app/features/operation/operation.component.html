@@ -5,7 +5,7 @@
       @if (!operation() && !loading()) { <button [disabled]="busy()" (click)="start()">Start when eligible</button> }
       @if (operation(); as current) {
         <p role="status">{{ current.status }} · {{ current.score === null ? 'Not evaluated' : current.score + '/100' }}</p>
-        @if (current.remediation) { <p class="warning">{{ current.remediationPhase }} · {{ current.remediation }}</p> }
+        @if (current.remediation) { <p role="status">{{ current.remediationPhase }} · {{ current.remediation }}</p> }
         @if (kind() === 'raven') { <p>Captured Source Packs: {{ packs().length }}</p> }
         @for (phase of phases; track phase) {
           <form class="stack" (ngSubmit)="savePhase(phase)">

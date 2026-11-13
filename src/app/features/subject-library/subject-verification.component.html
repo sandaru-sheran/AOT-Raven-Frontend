@@ -3,7 +3,7 @@
   <p class="workspace-copy">Complete the server-required challenge and submit a transcript of your spoken explanation. Only server validation can clear the subject, sync skills, or reveal lore.</p>
   @if (loading()) { <p role="status">Loading subject evidence…</p> }
   @if (refreshing()) { <p role="status">Refreshing server clearance…</p> }
-  @if (unavailable()) { <p class="warning" role="status">Subject verification is awaiting backend support. Continue learning through Sections; lore stays locked.</p> }
+  @if (unavailable()) { <p role="status">Subject verification is awaiting backend support. Continue learning through Sections; lore stays locked.</p> }
   @if (error()) { <p role="alert" class="error">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
   @if (message()) { <p role="status" class="success">{{ message() }}</p> }
   @if (!loading() && !unavailable() && !error()) {
@@ -14,7 +14,7 @@
         <span>AUDIO: {{ gate.audioPassed ? 'PASSED' : 'PENDING' }}</span>
         <span>SUBJECT: {{ gate.cleared ? 'CLEARED' : 'LOCKED' }}</span>
       </div>
-    } @else { <p class="warning">Verification status unavailable. No clearance is assumed.</p> }
+    } @else { <p role="status">Verification status unavailable. No clearance is assumed.</p> }
     <div class="actions">
       <button type="button" [disabled]="busy() || !!active()" (click)="generate('quiz')">Generate subject Quiz</button>
       <button type="button" [disabled]="busy() || !!active()" (click)="generate('boss-fight')">Generate subject Boss Fight</button>

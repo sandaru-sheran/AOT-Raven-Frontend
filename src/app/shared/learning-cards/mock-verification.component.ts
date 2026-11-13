@@ -9,13 +9,15 @@ export type MockEvaluation = 'Section Quiz' | 'Section Audio Verification' | 'Se
   template: `
     <div class="rv-verification" [attr.aria-label]="kind()">
       <p class="rv-lbl">{{ completed() ? 'Demo completed' : 'Awaiting external evaluation' }}</p>
-      <p class="rv-text">Local preview only: a pasted verdict does not grant server clearance, skills or certificates.</p>
+      @if (subjectChallenge()) {
+        <p class="rv-text"><strong>{{ kind() === 'Semi-Final Boss' ? 'Question:' : 'Audio verification question:' }}</strong> {{ question() || 'No question assigned.' }}</p>
+      }
       @if (kind() === 'Final Boss') {
         <label class="rv-field">GitHub repository URL
           <input type="url" [ngModel]="repository()" (ngModelChange)="repository.set($event)" placeholder="https://github.com/user/repository">
         </label>
       }
-      @if (kind() === 'Section Audio Verification' || kind() === 'Subject Audio Verification') {
+      @if (kind() === 'Section Audio Verification') {
         <label class="rv-field">Audio upload URL (externally hosted HTTPS file)
           <input type="url" [ngModel]="audioUrl()" (ngModelChange)="audioUrl.set($event)" placeholder="https://example.com/audio/recording.mp3">
         </label>
@@ -28,18 +30,29 @@ export type MockEvaluation = 'Section Quiz' | 'Section Audio Verification' | 'Se
         <label class="rv-field">Generated prompt — select and copy
           <textarea readonly rows="6" [value]="prompt()"></textarea>
         </label>
-        <label class="rv-field">Paste external Pass/Approval verdict
-          <input type="text" [ngModel]="verdict()" (ngModelChange)="verdict.set($event)" placeholder="PASS or APPROVED">
-        </label>
-        <button type="button" class="rv-btn" [disabled]="!canVerify()" (click)="verify()">Verify</button>
+        @if (!subjectChallenge()) {
+          <label class="rv-field">Paste external Pass/Approval verdict
+            <input type="text" [ngModel]="verdict()" (ngModelChange)="verdict.set($event)" placeholder="PASS or APPROVED">
+          </label>
+          <button type="button" class="rv-btn" [disabled]="!canVerify()" (click)="verify()">Verify</button>
+        }
       }
-      @if (message()) { <p role="status" [class.success]="completed()" [class.warning]="!completed()">{{ message() }}</p> }
+      @if (subjectChallenge()) {
+        <div class="rv-field" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
+          <label class="rv-field" style="flex:1; min-width:220px;">Verification code
+            <input type="text" [ngModel]="verdict()" (ngModelChange)="verdict.set($event)" placeholder="First click Generate Prompt, paste it alongside your answer into an AI chatbot, then enter the verification code">
+          </label>
+          <button type="button" class="rv-btn" [disabled]="!canVerify()" (click)="verify()">Verify</button>
+        </div>
+      }
+      @if (message()) { <p role="status" [class.success]="completed()">{{ message() }}</p> }
     </div>
   `,
 })
 export class MockVerification {
   readonly kind = input.required<MockEvaluation>();
   readonly target = input.required<string>();
+  readonly question = input('');
   /** Local demonstration only; never interpret this event as server proof. */
   readonly approved = output<string | null>();
   protected readonly repository = signal('');
@@ -50,12 +63,15 @@ export class MockVerification {
   private readonly promptedEvidence = signal('');
   protected readonly completed = signal(false);
   protected readonly message = signal('');
-  protected readonly canVerify = computed(() => !!this.prompt() && /^(PASS|APPROVED|APPROVAL)$/i.test(this.verdict().trim()) &&
-    (!this.kind().includes('Audio') || this.validAudioUrl()) && (this.kind() !== 'Final Boss' || this.validRepository()) &&
+  protected readonly subjectChallenge = computed(() => this.kind() === 'Semi-Final Boss' || this.kind() === 'Subject Audio Verification');
+  protected readonly canVerify = computed(() => !!this.prompt() &&
+    (this.subjectChallenge() ? /^[A-Z0-9]{6}$/i.test(this.verdict().trim()) : /^(PASS|APPROVED|APPROVAL)$/i.test(this.verdict().trim())) &&
+    (this.subjectChallenge() ? !!this.question().trim() : !this.kind().includes('Audio') || this.validAudioUrl()) &&
+    (this.kind() !== 'Final Boss' || this.validRepository()) &&
     this.promptedEvidence() === this.evidence() && this.target().trim().length > 0);
 
   private evidence(): string {
-    return this.kind() === 'Final Boss' ? this.repository().trim() : this.kind().includes('Audio')
+    return this.subjectChallenge() ? `${this.target()}\n${this.question().trim()}` : this.kind() === 'Final Boss' ? this.repository().trim() : this.kind().includes('Audio')
       ? `${this.audioUrl().trim()}\n${this.transcript().trim()}` : this.target();
   }
 
@@ -76,6 +92,14 @@ export class MockVerification {
     this.completed.set(false); this.verdict.set(''); this.message.set(''); this.promptedEvidence.set('');
     if (!this.target().trim()) {
       this.prompt.set(''); this.message.set('A target is required to generate this prompt.'); return;
+    }
+    if (this.subjectChallenge()) {
+      if (!this.question().trim()) {
+        this.prompt.set(''); this.message.set('A question is required to generate this prompt.'); return;
+      }
+      this.prompt.set(`You are an independent learning evaluator. Subject: ${this.target()}. ${this.kind() === 'Semi-Final Boss' ? 'Semi-Final Boss question' : 'Subject audio verification question'}: ${this.question().trim()}\n\nThe learner will paste their answer alongside this prompt into an AI chatbot. Evaluate the answer for correctness, reasoning and understanding of the question. If the answer is correct, reply ONLY with a unique 6-character alphanumeric verification code. If it is not correct, explain what needs improvement and do not provide a code. This is a local demo: a code does not grant AOTR server clearance.`);
+      this.promptedEvidence.set(this.evidence());
+      return;
     }
     if (this.kind() === 'Final Boss' && !this.validRepository()) {
       this.prompt.set(''); this.message.set('Enter a valid public GitHub repository URL to generate this prompt.'); return;

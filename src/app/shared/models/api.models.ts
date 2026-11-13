@@ -35,6 +35,9 @@ export interface PreferencesResponse {
   speechRecognition: 'ENABLED' | 'DISABLED';
   backgroundEffect?: 'both' | 'grid' | 'scanlines' | 'none';
   encounterPreference?: 'ACTIVE' | 'SNOOZED' | 'BLOCKED';
+  aiProviderType?: AiProviderType | null;
+  aiBaseUrl?: string | null;
+  aiKeyConfigured?: boolean;
 }
 export interface PromptExportRequest { promptType: string; targetId: Uuid; }
 export interface ChatImportRequest { targetId: Uuid; promptType: string; chatLog: string; transcript?: string; }

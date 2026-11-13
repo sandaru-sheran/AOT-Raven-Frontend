@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AotrApi } from '../core/api/aotr-api';
 import { ApiFailure } from '../core/api/api-error';
 import { Dashboard } from './dashboard/dashboard.component';
@@ -8,13 +8,15 @@ import { SubjectLibraryView } from './subject-library/subject-library.component'
 import { SectionView } from './section/section.component';
 import { CareerView } from './career/career.component';
 import { EncounterView } from './encounters/encounters.component';
+import { BuilderView } from './builder/builder.component';
+import { CertificateView } from './certificates/certificates.component';
 
 describe('Terminal feature views', () => {
   const api = jasmine.createSpyObj<AotrApi>('AotrApi', [
-    'paths', 'subjects', 'sections', 'verifiedSkills', 'dueEncounters', 'certificates', 'preferences', 'latestJobCheck',
+    'paths', 'subjects', 'sections', 'verifiedSkills', 'dueEncounters', 'certificates', 'certificateEvidence', 'preferences', 'latestJobCheck',
     'createSection', 'createSubject', 'updateSubject', 'importPack', 'generateAttempt', 'changeEncounter', 'audio',
     'packs', 'attempts', 'proof', 'reflection', 'semiFinal', 'syncStatuses',
-    'subjectAttempts', 'subjectAudio', 'subjectVerification',
+    'subjectAttempts', 'subjectAudio', 'subjectVerification', 'generateCareerRoles', 'calculateSalary',
   ]);
   beforeEach(() => {
     api.paths.and.returnValue(of([{ id: 'p1', code: 'AI', displayName: 'AI', description: '', relatedCertificates: [] }]));
@@ -30,6 +32,7 @@ describe('Terminal feature views', () => {
     api.preferences.and.returnValue(of({ executionMode: 'EXTERNAL_CHATBOT_FREE', currency: 'USD', inputMode: 'MOUSE_ENABLED', speechRecognition: 'DISABLED' }));
     api.latestJobCheck.and.returnValue(of(null));
     api.dueEncounters.and.returnValue(of([]));
+    api.certificateEvidence.and.returnValue(of([]));
     api.audio.and.returnValue(throwError(() => new ApiFailure('missing', 'The requested resource was not found.', 404, null, null)));
     api.packs.and.returnValue(of([]));
     api.attempts.and.returnValue(of([]));
@@ -54,6 +57,29 @@ describe('Terminal feature views', () => {
     expect(fixture.nativeElement.querySelector('[aria-label="Verified skills"]')?.textContent).toContain('Checked');
     expect(fixture.nativeElement.querySelector('[aria-label="Verified skills"]')?.textContent).not.toContain('Baseline');
     expect(fixture.nativeElement.querySelector('[aria-label="Encounter"]')?.textContent?.trim()).toBe('Encounter');
+  });
+
+  it('uses the Forge header and green secondary cards without warning UI', () => {
+    const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelectorAll('section.workspace-card')).toHaveSize(4);
+    expect(page.querySelectorAll('section.workspace-card--topic')).toHaveSize(1);
+    expect(page.querySelector('.workspace-card--topic .workspace-copy--secondary')).not.toBeNull();
+    const headings = page.querySelectorAll<HTMLButtonElement>('.workspace-heading--section button.rv-hd.title');
+    expect(headings).toHaveSize(3);
+    expect(Array.from(headings, heading => heading.textContent?.trim())).toEqual(['›Add Path', '›Add Subject', '›Add Section']);
+    expect(getComputedStyle(headings[0]).color).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(headings[0]).fontSize).toBe('22px');
+    expect(page.querySelector('.warning, .workspace-card--warning')).toBeNull();
+  });
+
+  it('keeps only the certificate header as a title card', () => {
+    api.certificates.and.returnValue(of([]));
+    const fixture = TestBed.createComponent(CertificateView); fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelectorAll('section.workspace-card--topic')).toHaveSize(1);
+    expect(page.querySelector('.workspace-card--topic .workspace-copy--secondary')).not.toBeNull();
+    expect(page.querySelector('section.workspace-card:not(.workspace-card--topic) h2')?.textContent).toBe('Recorded evidence');
   });
 
   it('lists up to five recent verified skills and links paths to the Library without expanding', () => {
@@ -83,6 +109,62 @@ describe('Terminal feature views', () => {
     select.value = 'EUR'; select.dispatchEvent(new Event('change')); fixture.detectChanges();
     expect(salary.textContent).toContain('USD 42000');
     expect(salary.textContent).toContain('Currency conversion is not available yet');
+  });
+
+  it('generates career roles and shows errors without dropping the previous result', () => {
+    const pending = new Subject<string>();
+    api.generateCareerRoles.and.returnValue(pending);
+    const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('[aria-label="Eligible career roles"]') as HTMLElement;
+    const generate = card.querySelector('button') as HTMLButtonElement;
+    expect(generate.textContent).toContain('[ Generate Roles ]');
+    generate.click(); fixture.detectChanges();
+    expect(api.generateCareerRoles).toHaveBeenCalledTimes(1);
+    expect(generate.disabled).toBeTrue();
+    pending.next('Security Analyst'); pending.complete(); fixture.detectChanges();
+    expect(card.textContent).toContain('Security Analyst');
+    api.generateCareerRoles.and.returnValue(throwError(() => new Error('failure')));
+    generate.click(); fixture.detectChanges();
+    expect(card.textContent).toContain('Security Analyst');
+    expect(card.querySelector('[role="alert"]')?.textContent).toContain('The request could not be completed.');
+  });
+
+  it('calculates salary in the selected currency without treating it as a source-backed job check', () => {
+    const pending = new Subject<number>();
+    api.calculateSalary.and.returnValue(pending);
+    const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('[aria-label="Minimum possible salary"]') as HTMLElement;
+    const select = card.querySelector('select') as HTMLSelectElement;
+    select.value = 'EUR'; select.dispatchEvent(new Event('change')); fixture.detectChanges();
+    const calculate = card.querySelector('button') as HTMLButtonElement;
+    calculate.click(); fixture.detectChanges();
+    expect(api.calculateSalary).toHaveBeenCalledWith('EUR');
+    expect(calculate.disabled).toBeTrue();
+    pending.next(45000); pending.complete(); fixture.detectChanges();
+    expect(card.textContent).toContain('EUR 45000 (calculated estimate)');
+    select.value = 'GBP'; select.dispatchEvent(new Event('change')); fixture.detectChanges();
+    expect(card.textContent).not.toContain('EUR 45000');
+    expect(card.textContent).toContain('Not available');
+  });
+
+  it('copies role and salary prompts using only verified skills', async () => {
+    api.verifiedSkills.and.returnValue(of([
+      { id: 'a', sectionId: 'a', skillName: 'Security', path: 'AI', verified: true, lockedBaseline: false, verifiedAt: null },
+      { id: 'b', sectionId: 'b', skillName: 'Hidden baseline', path: 'AI', verified: false, lockedBaseline: true, verifiedAt: null },
+    ]));
+    const writeText = jasmine.createSpy('writeText').and.resolveTo();
+    spyOnProperty(navigator, 'clipboard', 'get').and.returnValue({ writeText } as unknown as Clipboard);
+    const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll('.dashboard-overview-grid > section') as NodeListOf<HTMLElement>;
+    (cards[0].querySelectorAll('button')[1] as HTMLButtonElement).click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(writeText.calls.mostRecent().args[0]).toContain('Security');
+    expect(writeText.calls.mostRecent().args[0]).not.toContain('Hidden baseline');
+    expect(cards[0].querySelector('[role="status"]')?.textContent).toContain('copied');
+    (cards[1].querySelectorAll('button')[1] as HTMLButtonElement).click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(writeText.calls.mostRecent().args[0]).toContain('USD');
+    expect(writeText.calls.mostRecent().args[0]).toContain('job postings');
   });
 
   it('filters owned subjects by Path independent of request ordering', () => {

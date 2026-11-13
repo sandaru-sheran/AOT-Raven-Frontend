@@ -2,14 +2,13 @@
   <p class="workspace-eyebrow">THE FORGE / MANUAL ENTRY</p>
   <h1 class="workspace-title">The Forge</h1>
   <p class="workspace-copy">Author and configure new learning vectors. Construct custom paths, define subjects, and deploy new video sections into the global repository.</p>
-  <p class="workspace-copy">Enter curriculum records manually. Subject and Section saves use the current curriculum endpoints; Path creation is not supported by the backend yet.</p>
-  <p class="warning">The current backend only persists basic Subject and Section fields. Expanded metadata and capability settings are not saved yet.</p>
+  <p class="workspace-copy workspace-copy--secondary">Expand a form to enter curriculum records. Subject and Section saves use the current endpoints; Path creation and expanded metadata are not yet supported by the backend.</p>
 </section>
 @if (status()) { <p role="status" class="text-[#00f35b] text-[12px]">{{ status() }}</p> }
 @if (error()) { <p role="alert" class="text-[rgb(var(--err-rgb))] text-[12px]">{{ error() }}</p> }
 
-<section class="workspace-card workspace-card--topic">
-  <h2 class="workspace-heading"><button type="button" class="rv-hd title sm" (click)="togglePanel('path')" [attr.aria-expanded]="panelOpen('path')" aria-controls="forge-path-content"><span class="rv-chev" [class.open]="panelOpen('path')" aria-hidden="true">›</span>Add Path</button></h2>
+<section class="workspace-card">
+  <h2 class="workspace-heading workspace-heading--section"><button type="button" class="rv-hd title" (click)="togglePanel('path')" [attr.aria-expanded]="panelOpen('path')" aria-controls="forge-path-content"><span class="rv-chev" [class.open]="panelOpen('path')" aria-hidden="true">›</span>Add Path</button></h2>
   @if (panelOpen('path')) {
   <div id="forge-path-content">
   <form class="stack" (ngSubmit)="savePath()">
@@ -31,8 +30,8 @@
   }
 </section>
 
-<section class="workspace-card workspace-card--topic">
-  <h2 class="workspace-heading"><button type="button" class="rv-hd title sm" (click)="togglePanel('subject')" [attr.aria-expanded]="panelOpen('subject')" aria-controls="forge-subject-content"><span class="rv-chev" [class.open]="panelOpen('subject')" aria-hidden="true">›</span>Add Subject</button></h2>
+<section class="workspace-card">
+  <h2 class="workspace-heading workspace-heading--section"><button type="button" class="rv-hd title" (click)="togglePanel('subject')" [attr.aria-expanded]="panelOpen('subject')" aria-controls="forge-subject-content"><span class="rv-chev" [class.open]="panelOpen('subject')" aria-hidden="true">›</span>Add Subject</button></h2>
   @if (panelOpen('subject')) {
   <div id="forge-subject-content">
   <form class="stack" (ngSubmit)="saveSubject()">
@@ -67,8 +66,8 @@
   }
 </section>
 
-<section class="workspace-card workspace-card--topic">
-  <h2 class="workspace-heading"><button type="button" class="rv-hd title sm" (click)="togglePanel('section')" [attr.aria-expanded]="panelOpen('section')" aria-controls="forge-section-content"><span class="rv-chev" [class.open]="panelOpen('section')" aria-hidden="true">›</span>Add Section</button></h2>
+<section class="workspace-card">
+  <h2 class="workspace-heading workspace-heading--section"><button type="button" class="rv-hd title" (click)="togglePanel('section')" [attr.aria-expanded]="panelOpen('section')" aria-controls="forge-section-content"><span class="rv-chev" [class.open]="panelOpen('section')" aria-hidden="true">›</span>Add Section</button></h2>
   @if (panelOpen('section')) {
   <div id="forge-section-content">
   <form class="stack" (ngSubmit)="saveSection()">

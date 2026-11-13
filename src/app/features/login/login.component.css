@@ -16,21 +16,24 @@
 .custom-scrollbar::-webkit-scrollbar-thumb { background: rgb(var(--sys-rgb)); }
 .term-container { max-width: 56rem; margin: 0 auto; }
 .ascii-title {
-  font-size: clamp(6px, 1.45vw, 13px);
+  /* 184 monospace columns at ~0.6em each fill the 52rem diagnostics width. */
+  font-size: min(7.5px, 0.78cqw);
   line-height: 1.05;
+  white-space: pre;
   color: rgb(var(--prompt-rgb));
   text-shadow: 0 0 8px rgb(var(--prompt-rgb) / .45);
   margin: 0;
-  overflow-x: auto;
+  overflow: visible;
 }
+.title-block { container-type: inline-size; }
 .classic-title { font-size: 2.5rem; letter-spacing: 0.2em; margin: 0; }
 .title-sub { color: rgb(var(--cmd-rgb)); letter-spacing: 0.45em; font-size: 1.05rem; margin-top: 0.6rem; }
+.title-collective { margin-left: 2rem; white-space: nowrap; }
 .title-desc { color: rgb(var(--sys-rgb)); max-width: 38rem; margin: 0.75rem 0 1.75rem; font-size: 0.9rem; }
 .history-list { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.92rem; }
 .history-line { white-space: pre-wrap; word-break: break-word; }
 .t-sys { color: rgb(var(--sys-rgb)); }
 .t-ok { color: rgb(var(--prompt-rgb)); font-weight: 700; }
-.t-warn { color: rgb(var(--warn-rgb)); }
 .t-err { color: rgb(var(--err-rgb)); }
 .t-out { color: rgb(var(--output-rgb)); }
 .t-prompt { color: rgb(var(--prompt-rgb)); font-weight: 700; margin-right: 0.5rem; }

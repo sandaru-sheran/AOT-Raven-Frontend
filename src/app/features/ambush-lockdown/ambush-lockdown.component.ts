@@ -49,7 +49,7 @@ export class AmbushLockdown implements OnInit, OnDestroy {
         this.chatLog = '';
         if (result.result === 'INTEGRITY_VERIFIED' || result.attemptsLeft <= 0) {
           this.lockdown.clear();
-          this.message.set(result.result === 'INTEGRITY_VERIFIED' ? 'INTEGRITY VERIFIED. Navigation unlocked.' : 'DECAY WARNING applied. Navigation unlocked.');
+          this.message.set(result.result === 'INTEGRITY_VERIFIED' ? 'INTEGRITY VERIFIED. Navigation unlocked.' : 'Decay applied. Navigation unlocked.');
         } else this.message.set(`Result rejected. ${result.attemptsLeft} attempts remain.`);
       },
       error: error => this.error.set(failureMessage(error)),

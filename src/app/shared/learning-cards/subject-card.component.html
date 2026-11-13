@@ -27,10 +27,10 @@
         </div> }
       </div>
       <div class="rv-block"><button type="button" class="rv-hd" (click)="togglePanel('boss')" [attr.aria-expanded]="panelOpen('boss')"><span class="rv-chev" [class.open]="panelOpen('boss')" aria-hidden="true">›</span>Semi-Final Boss</button>
-        @if (panelOpen('boss')) { <div class="rv-indent rv-block-content"><p class="rv-lbl">{{ learningSubject().isSemiFinalBossDefeated ? (bossDemo() ? 'Demo approved' : 'Verified') : 'Awaiting approval' }}</p><app-mock-verification kind="Semi-Final Boss" [target]="learningSubject().name" (approved)="approveBoss()" /></div> }
+        @if (panelOpen('boss')) { <div class="rv-indent rv-block-content"><p class="rv-lbl">{{ learningSubject().isSemiFinalBossDefeated ? (bossDemo() ? 'Demo approved' : 'Verified') : 'Awaiting approval' }}</p><app-mock-verification kind="Semi-Final Boss" [target]="learningSubject().name" [question]="learningSubject().semiFinalBossQuestion" (approved)="approveBoss()" /></div> }
       </div>
       <div class="rv-block"><button type="button" class="rv-hd" (click)="togglePanel('audio')" [attr.aria-expanded]="panelOpen('audio')"><span class="rv-chev" [class.open]="panelOpen('audio')" aria-hidden="true">›</span>Subject Audio Verification</button>
-        @if (panelOpen('audio')) { <div class="rv-indent rv-block-content"><p class="rv-lbl">{{ learningSubject().isAudioVerified ? (audioDemo() ? 'Demo approved' : 'Verified') : 'Awaiting approval' }}</p><app-mock-verification kind="Subject Audio Verification" [target]="learningSubject().name" (approved)="approveAudio($event)" /></div> }
+        @if (panelOpen('audio')) { <div class="rv-indent rv-block-content"><p class="rv-lbl">{{ learningSubject().isAudioVerified ? (audioDemo() ? 'Demo approved' : 'Verified') : 'Awaiting approval' }}</p><app-mock-verification kind="Subject Audio Verification" [target]="learningSubject().name" [question]="learningSubject().audioTopicPrompt" (approved)="approveAudio($event)" /></div> }
       </div>
       <div class="rv-foot">
         @if (accessible()) {

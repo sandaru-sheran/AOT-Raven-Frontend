@@ -1,33 +1,25 @@
-.settings-drawer {
-  width: 17rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.sys-prefs { gap: 20px; }
+.sys-prefs .rv-card { margin: 0; gap: 22px; }
+.sys-prefs h2 { margin: 0; color: white; font-size: 20px; font-weight: 600; }
+.prefs-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.prefs-fields .rv-field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.prefs-fields input, .prefs-fields select {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 11px 12px;
+  border: 1px solid var(--rv-line); border-radius: 0;
+  background: #020805; color: var(--rv-text); font: 13px var(--rv-font);
 }
-.settings-title {
-  font-weight: 700;
-  border-bottom: 1px solid rgb(var(--border-rgb));
-  padding-bottom: 0.4rem;
-}
-.settings-drawer select {
-  background: rgb(var(--bg-color-rgb));
-  border: 1px solid rgb(var(--border-rgb));
-  color: rgb(var(--prompt-rgb));
-  padding: 0.35rem;
-  font-family: inherit;
-  font-size: 0.8rem;
-}
-.settings-drawer label {
-  font-family: var(--terminal-font-family);
-  font-size: 0.85rem;
-  color: rgb(var(--sys-rgb));
-}
-.settings-drawer button {
-  background: rgb(var(--bg-color-rgb));
-  border: 1px solid rgb(var(--border-rgb));
-  color: rgb(var(--prompt-rgb));
-  padding: 0.35rem;
-  font-family: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
+.prefs-fields input:focus-visible, .prefs-fields select:focus-visible { border-color: var(--rv-green); outline: 1px solid var(--rv-green) !important; }
+.prefs-fields input::placeholder { color: var(--rv-dim); }
+.prefs-hint { color: var(--rv-dim); font-size: 11px; line-height: 1.5; }
+.sys-prefs .rv-btn { align-self: flex-start; }
+.sys-prefs .rv-btn:disabled { opacity: .5; cursor: not-allowed; }
+.prefs-management-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; border-top: 1px solid var(--rv-line-soft); padding-top: 20px; }
+.prefs-management-row h3 { margin: 0 0 6px; color: var(--rv-text); font-size: 14px; }
+.prefs-management-row p { margin: 0; }
+.sys-prefs .prefs-danger { border-color: rgb(var(--err-rgb)); color: rgb(var(--err-rgb)); }
+.sys-prefs .prefs-danger:hover:not(:disabled) { background: rgb(var(--err-rgb) / .12); }
+.prefs-message { margin: 0; padding: 12px 16px; border: 1px solid currentColor; font-size: 13px; }
+@media (max-width: 700px) {
+  .prefs-fields { grid-template-columns: 1fr; }
+  .prefs-management-row { align-items: flex-start; flex-direction: column; }
 }

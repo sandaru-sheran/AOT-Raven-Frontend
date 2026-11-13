@@ -58,10 +58,13 @@
           </header>
 
           <header *ngIf="layout() !== 'landing' && layout() !== 'minimal'" class="title-block shrink-0 px-4 sm:px-8">
-            <pre *ngIf="layout() === 'raven'" class="ascii-title">{{ asciiBanner }}</pre>
-            <h1 *ngIf="layout() === 'classic' || titleStyle() === 'logo' || titleStyle() === 'text'"
+            <pre *ngIf="layout() === 'raven'" class="ascii-title" role="img" [attr.aria-label]="titleConfig().titleText">{{ asciiBanner }}</pre>
+            <h1 *ngIf="layout() === 'classic'"
                 id="title-text" class="classic-title" [style.font-size]="titleConfig().titleFontSize">{{ titleConfig().titleText }}</h1>
-            <h2 *ngIf="titleStyle() !== 'text'" id="title-sub" class="title-sub">{{ titleConfig().titleSub }}</h2>
+            <h2 *ngIf="titleStyle() !== 'text'" id="title-sub" class="title-sub">
+              <span>{{ titleConfig().titleSub }}</span>
+              <span *ngIf="layout() === 'raven'" class="title-collective">[ ELITE HACKER COLLECTIVE ]</span>
+            </h2>
           </header>
 
           <!-- 3. HISTORY LIST: Scrolls internally -->
@@ -76,10 +79,10 @@
               </ng-container>
 
               <div *ngIf="line.tag" class="flex w-full items-baseline text-sm sm:text-base">
-                <span class="whitespace-pre font-bold mr-2" [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-warn': line.type === 'warn'}">{{ line.tag }}</span>
-                <span [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-warn': line.type === 'warn'}">{{ line.message }}</span>
+                <span class="whitespace-pre font-bold mr-2" [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-sys': line.type === 'sys'}">{{ line.tag }}</span>
+                <span [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-sys': line.type === 'sys'}">{{ line.message }}</span>
                 <span class="flex-1 mx-2 border-b border-dotted opacity-50 relative -top-1" [style.border-color]="'rgb(var(--sys-rgb))'"></span>
-                <span class="font-bold" [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-warn': line.type === 'warn'}">{{ line.value }}</span>
+                <span class="font-bold" [ngClass]="{'t-ok': line.type === 'ok', 't-err': line.type === 'err', 't-sys': line.type === 'sys'}">{{ line.value }}</span>
               </div>
             </div>
           </div>

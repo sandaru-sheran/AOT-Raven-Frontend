@@ -19,7 +19,8 @@ import { mockSections } from '../../shared/learning-cards/learning-mock-data';
       <header class="rv-page-head rv-page-head--card">
         <a class="rv-back" [routerLink]="['/subjects', code]">Back to subjects</a>
         <h1>{{ subject()?.name || 'Subject' }} sections</h1>
-        <p class="rv-lbl">Pick a section to continue</p>
+        <p class="rv-text">Follow this subject's sections and review the evidence needed to progress.</p>
+        <p class="workspace-copy workspace-copy--secondary">Select a section to continue learning, then complete the available verification steps.</p>
       </header>
       @if (loading()) { <p role="status">Loading sections...</p> }
       @if (error()) { <p role="alert" class="error">{{ error() }}</p> }

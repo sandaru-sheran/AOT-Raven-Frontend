@@ -3,6 +3,10 @@
 .dashboard-overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .dashboard-overview h2 { margin: 0; color: white; font-size: 20px; font-weight: 600; }
 .dashboard-overview-list { margin: 12px 0 0; padding-left: 20px; color: var(--rv-body); line-height: 1.8; }
+.dashboard-card-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: auto; padding-top: 12px; }
+.dashboard-text-action { border: 0; background: transparent; box-shadow: none; padding: 0; color: var(--rv-green); cursor: pointer; font: inherit; }
+.dashboard-text-action:hover:not(:disabled) { text-decoration: underline; box-shadow: none; }
+.dashboard-text-action:focus-visible { outline: 1px solid var(--rv-green); outline-offset: 3px; }
 .dashboard-currency { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .dashboard-currency select { padding: 6px 10px; border: 1px solid var(--rv-line); background: #020805; color: var(--rv-text); font: inherit; }
 .dashboard-path:focus-visible { outline: 1px solid var(--rv-green); outline-offset: 3px; }

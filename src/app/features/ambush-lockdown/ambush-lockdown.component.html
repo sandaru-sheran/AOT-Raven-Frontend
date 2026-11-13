@@ -1,5 +1,7 @@
-    <main class="ambush workspace-card workspace-card--warning">
-      <h1>[ /!\ LIVE TELEMETRY AMBUSH DETECTED // SYSTEM NAVIGATION LOCKED /!\ ]</h1>
+    <main class="ambush workspace-card">
+      <h1>Live telemetry ambush · System navigation locked</h1>
+      <p class="workspace-copy">Complete the encounter to restore navigation.</p>
+      <p class="workspace-copy workspace-copy--secondary">Copy the prompt pack, paste the full chatbot history and encounter result, then submit.</p>
       @if (encounter(); as target) {
         <p class="target">TARGET: {{ target.skillName }}</p>
         <p class="timer">{{ minutes() }}:{{ seconds() }}</p>

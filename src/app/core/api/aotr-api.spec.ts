@@ -24,6 +24,22 @@ describe('AotrApi', () => {
     expect((await result)[0].code).toBe('AI');
   });
 
+  it('posts dashboard generation requests and accepts primitive responses', async () => {
+    const roles = firstValueFrom(api.generateCareerRoles());
+    const rolesRequest = http.expectOne('/api/v1/career-sheet/roles/generate');
+    expect(rolesRequest.request.method).toBe('POST');
+    expect(rolesRequest.request.body).toEqual({});
+    rolesRequest.flush('Security Analyst');
+    expect(await roles).toBe('Security Analyst');
+
+    const salary = firstValueFrom(api.calculateSalary('EUR'));
+    const salaryRequest = http.expectOne('/api/v1/career-sheet/salary/calculate');
+    expect(salaryRequest.request.method).toBe('POST');
+    expect(salaryRequest.request.body).toEqual({ currency: 'EUR' });
+    salaryRequest.flush(42000);
+    expect(await salary).toBe(42000);
+  });
+
   it('keeps cookie-only auth boundary calls free of JSON request bodies', async () => {
     const refresh = firstValueFrom(api.refresh());
     const refreshReq = http.expectOne('/api/v1/auth/refresh');

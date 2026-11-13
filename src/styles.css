@@ -15,6 +15,7 @@
 .rv-page-head h1 { margin:0; font-size:clamp(20px,3vw,26px); line-height:1.2; font-weight:700; color:white; }
 .rv-page-head p { margin:0; }
 .rv-page-head--card > p.rv-text { color: #00a744; }
+.rv-page-head--card > p.workspace-copy--secondary { margin: 0; }
 .rv-page-head--card > .workspace-eyebrow { margin: 0 0 2px; color: #176d3c; font-size: 10px; letter-spacing: .08em; }
 .rv-page-head--card {
   position:relative;
@@ -27,7 +28,7 @@
   content:'';
   position:absolute;
   top:0;
-  width:1px;
+  width:3px;
   height:68%;
   background:linear-gradient(var(--rv-t4),#4c3a78 75%,transparent);
   pointer-events:none;
@@ -85,10 +86,15 @@
 .rv-page .rv-card::after { right:0; }
 .rv-page .rv-card.done { border-left:3px solid var(--rv-green); }
 .rv-page .rv-card.todo { border-left:3px dashed var(--rv-line-dim); }
+/* Cyan Generate Path card sits between green cards and page titles. */
+.rv-page .rv-card.t3-card::before,.rv-page .rv-card.t3-card::after {
+  width:2px;
+  background:linear-gradient(var(--rv-t3),rgba(34,211,238,.3) 75%,transparent);
+}
 .rv-page .rv-hd.title { font-size:22px; font-weight:600; }
 .rv-page .rv-hd.title.sm { font-size:20px; }
-/* Path cards keep a stronger fading topic edge without a top border. */
-.rv-page .rv-path-list .rv-card::before { width:3px; }
+/* Path list cards retain their thin fading edges. */
+.rv-page .rv-path-list .rv-card::before { width:1px; }
 .rv-card-narrow { max-width:640px; }
 .rv-card.done { border-left:3px solid var(--rv-green); }
 .rv-card.todo { border-left:3px dashed var(--rv-line-dim); }
@@ -167,16 +173,14 @@
   }
   .workspace-card::before { left: 0; }
   .workspace-card::after { right: 0; }
+  .workspace-card:has(> h1)::before, .workspace-card:has(> h1)::after { width: 3px; }
   .workspace-card--topic::before, .workspace-card--topic::after {
     background: linear-gradient(var(--rv-t4), #4c3a78 75%, transparent);
   }
   .workspace-card--cyan { border-top-color: #1a6d8a; }
   .workspace-card--cyan::before, .workspace-card--cyan::after {
+    width: 2px;
     background: linear-gradient(#18b9ff, #12506b 75%, transparent);
-  }
-  .workspace-card--warning { border-top-color: #8a6d00; }
-  .workspace-card--warning::before, .workspace-card--warning::after {
-    background: linear-gradient(#d69c00, #5a4500 75%, transparent);
   }
   .workspace-card--compact { @apply min-h-[142px]; }
   .workspace-card--interactive:hover {
@@ -184,12 +188,13 @@
     box-shadow: 0 17px 32px rgba(0, 0, 0, .82), 0 0 18px rgb(var(--prompt-rgb) / .07);
   }
   .workspace-card--interactive:hover { @apply -translate-y-[3px]; }
-  .workspace-card--warning.workspace-card--interactive:hover { border-top-color: #d69c00; }
   .workspace-card--cyan.workspace-card--interactive:hover { border-top-color: #18b9ff; }
   .workspace-eyebrow { @apply m-0 mb-1 text-[10px] tracking-[0.08em] text-[#176d3c]; }
   .workspace-title { @apply m-0 text-[clamp(24px,3vw,31px)] font-semibold leading-none text-white; }
   .workspace-heading { @apply m-0 mb-4 text-[22px] font-semibold text-white; }
+  .workspace-heading--section .rv-hd.title { font-size: 22px; font-weight: 600; }
   .workspace-copy { @apply text-[11px] leading-[1.8] text-[#00a744]; }
+  .workspace-copy--secondary { margin-top: .35rem; color: #8bd7a7; font-size: 10px; }
   .workspace-link-button { @apply cursor-pointer text-left text-white hover:text-[#00f35b]; border: 0; background: transparent; padding: 0; }
 }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
@@ -299,7 +304,6 @@ select:focus, select:focus-visible {
 .metadata, .muted { color: var(--muted); }
 .metadata { font-size: .8rem; letter-spacing: .06em; }
 .telemetry { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
-.warning { color: rgb(var(--warn-rgb)); }
 .error { color: rgb(var(--err-rgb)); }
 .success { color: rgb(var(--prompt-rgb)); }
 .tag { color: rgb(var(--cmd-rgb)); }
@@ -315,7 +319,7 @@ a:hover { color: rgb(var(--prompt-rgb)); }
 .keyboard-only iframe { pointer-events: none; }
 .keyboard-only { pointer-events: none; cursor: none; }
 .keyboard-only .cli-bar, .keyboard-only .input-lock-banner { pointer-events: auto; }
-.input-lock-banner { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 2rem; background: rgb(var(--bg-color-rgb) / .96); color: rgb(var(--c-err-rgb)); border: 2px solid rgb(var(--c-warn-rgb)); font: 1.1rem var(--terminal-font-family); text-align: center; }
+.input-lock-banner { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 2rem; background: rgb(var(--bg-color-rgb) / .96); color: rgb(var(--c-err-rgb)); border: 2px solid rgb(var(--c-err-rgb)); font: 1.1rem var(--terminal-font-family); text-align: center; }
 [data-background-effect="grid"] .terminal { background-image: linear-gradient(rgb(var(--grid-rgb) / .7) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--grid-rgb) / .7) 1px, transparent 1px); background-size: 40px 40px; }
 [data-background-effect="scanlines"] .terminal { background-image: repeating-linear-gradient(0deg, transparent, transparent 3px, rgb(var(--grid-rgb) / .18) 4px); }
 [data-background-effect="none"] .terminal { background-image: none; }

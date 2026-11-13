@@ -17,7 +17,8 @@ import { mockSubjects } from '../../shared/learning-cards/learning-mock-data';
       <header class="rv-page-head rv-page-head--card">
         <a class="rv-back" routerLink="/subjects">Back to Path Library</a>
         <h1>{{ path()?.displayName || code }} subjects</h1>
-        <p class="rv-lbl">Pick a subject to view its sections</p>
+        <p class="rv-text">Explore the subjects in this learning path and follow your progress.</p>
+        <p class="workspace-copy workspace-copy--secondary">Select a subject to view its sections and verification steps.</p>
       </header>
       @if (loading()) { <p role="status">Loading subjects...</p> }
       @if (error()) { <p role="alert" class="error">{{ error() }}</p> }

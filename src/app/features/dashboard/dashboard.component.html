@@ -3,6 +3,7 @@
     <p class="workspace-eyebrow">DASHBOARD / OVERVIEW</p>
     <h1>Overview</h1>
     <p class="rv-text">High-level system telemetry. Monitor your overall learning progress, track active objectives, and review your current skill metrics at a glance.</p>
+    <p class="workspace-copy workspace-copy--secondary">Use the cards below to generate roles, calculate salary, and open a learning path.</p>
   </header>
 
   @if (loading()) { <p role="status">Loading overview…</p> }
@@ -11,11 +12,13 @@
   <div class="dashboard-overview-grid">
     <section class="rv-card" aria-label="Eligible career roles">
       <h2>Eligible career roles</h2>
-      @if (roles().length) {
-        <ul class="dashboard-overview-list">
-          @for (role of roles(); track role) { <li>{{ role }}</li> }
-        </ul>
-      } @else { <p class="rv-text">No eligible roles available yet.</p> }
+      <p class="rv-text">{{ roles() ?? 'No eligible roles available yet.' }}</p>
+      @if (rolesError()) { <p role="alert" class="error">{{ rolesError() }}</p> }
+      @if (rolesMessage()) { <p role="status" class="rv-lbl">{{ rolesMessage() }}</p> }
+      <div class="dashboard-card-actions">
+        <button type="button" class="dashboard-text-action" [disabled]="rolesBusy() || loading()" (click)="generateRoles()">[ {{ rolesBusy() ? 'Generating…' : 'Generate Roles' }} ]</button>
+        <button type="button" class="dashboard-text-action" [disabled]="loading()" (click)="copyPrompt('roles')">[ Copy Prompt ]</button>
+      </div>
     </section>
 
     <section class="rv-card" aria-label="Minimum possible salary">
@@ -25,10 +28,20 @@
           @for (option of currencies; track option) { <option [value]="option">{{ option }}</option> }
         </select>
       </label>
-      <p class="rv-text">{{ salary() || 'Not available — no source-backed salary check yet.' }}</p>
-      @if (salary()) {
+      @if (calculatedSalary() !== null) {
+        <p class="rv-text">{{ calculatedCurrency() }} {{ calculatedSalary() }} (calculated estimate)</p>
+      } @else {
+        <p class="rv-text">{{ salary() || 'Not available — no source-backed salary check yet.' }}</p>
+      }
+      @if (calculatedSalary() === null && salary()) {
         <p class="rv-lbl">{{ salaryCurrency() ? 'Source currency: ' + salaryCurrency() + '.' : 'Source currency not supplied.' }} Currency conversion is not available yet.</p>
       }
+      @if (salaryError()) { <p role="alert" class="error">{{ salaryError() }}</p> }
+      @if (salaryMessage()) { <p role="status" class="rv-lbl">{{ salaryMessage() }}</p> }
+      <div class="dashboard-card-actions">
+        <button type="button" class="dashboard-text-action" [disabled]="salaryBusy() || loading()" (click)="calculateSalary()">[ {{ salaryBusy() ? 'Calculating…' : 'Calculate Salary' }} ]</button>
+        <button type="button" class="dashboard-text-action" [disabled]="loading()" (click)="copyPrompt('salary')">[ Copy Prompt ]</button>
+      </div>
     </section>
 
     <section class="rv-card" aria-label="Verified skills">

@@ -24,7 +24,7 @@ import { FormsModule } from '@angular/forms';
     header, .actions { display: flex; justify-content: space-between; gap: 1rem; color: rgb(var(--prompt-rgb)); font: .78rem var(--terminal-font-family); }
     header span { color: rgb(var(--sys-rgb)); }
     textarea { width: 100%; resize: none; background: transparent; color: rgb(var(--output-rgb)); border: 1px solid rgb(var(--border-rgb)); padding: .8rem; }
-    .detected { margin: 0; color: rgb(var(--warn-rgb)); font-size: .78rem; }
+    .detected { margin: 0; color: rgb(var(--prompt-rgb)); font-size: .78rem; }
     button { color: rgb(var(--prompt-rgb)); background: transparent; border: 1px solid rgb(var(--border-rgb)); }
   `],
 })

@@ -11,7 +11,7 @@ import { LayoutMode, ThemePreset, ThemeService, TitleStyle } from '../../core/th
 interface TermLine {
   prompt?: string;
   text: string;
-  type: 'sys' | 'ok' | 'warn' | 'err' | 'out' | 'cmd';
+  type: 'sys' | 'ok' | 'err' | 'out' | 'cmd';
   tag?: string;
   message?: string;
   value?: string;
@@ -156,9 +156,9 @@ export class LoginView implements OnInit {
 
     this.printDiagnostic(apiUp ? '[  OK  ]' : '[ FAIL ]', 'Auth & REST Gateway (/api/v1/health)', latency, apiUp ? 'ok' : 'err');
     await this.sleep(400);
-    this.printDiagnostic(apiUp ? '[  OK  ]' : '[ WARN ]', 'Core Data Nodes (MySQL 8.0 / Flyway V1-V11)', apiUp ? 'ONLINE' : 'UNVERIFIED', apiUp ? 'ok' : 'warn');
+    this.printDiagnostic(apiUp ? '[  OK  ]' : '[ INFO ]', 'Core Data Nodes (MySQL 8.0 / Flyway V1-V11)', apiUp ? 'ONLINE' : 'UNVERIFIED', apiUp ? 'ok' : 'sys');
     await this.sleep(500);
-    this.printDiagnostic('[ WARN ]', 'Level 1 Baseline Vault: secure, unverified', 'LOCKED', 'warn');
+    this.printDiagnostic('[ INFO ]', 'Level 1 Baseline Vault: secure, unverified', 'LOCKED', 'sys');
     await this.sleep(400);
 
     // Check for existing session via HttpOnly cookie
@@ -283,7 +283,7 @@ export class LoginView implements OnInit {
       return;
     }
     if (cmd === 'status') {
-      this.print('STATUS: LEVEL 1 (UNVERIFIED BASELINE)', 'warn');
+      this.print('STATUS: LEVEL 1 (UNVERIFIED BASELINE)', 'sys');
       this.print('Verified Skills: 0 (Authenticate via "login" to sync with /api/v1/career-sheet/skills)', 'out');
       return;
     }
@@ -357,7 +357,7 @@ export class LoginView implements OnInit {
   }
 
   private resetPrompt(notice?: string): void {
-    if (notice) this.print(notice, 'warn');
+    if (notice) this.print(notice, 'sys');
     this.state.set('INIT');
     this.promptPrefix.set('root@raven:~$');
   }

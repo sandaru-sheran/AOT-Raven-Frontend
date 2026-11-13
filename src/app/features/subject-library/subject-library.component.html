@@ -3,6 +3,7 @@
     <p class="workspace-eyebrow">LIBRARY / INDEX</p>
     <h1>Path Library</h1>
     <p class="rv-text">Your core knowledge repository. Navigate structured learning paths, explore subjects, and stream integrated video modules to upgrade your skills.</p>
+    <p class="workspace-copy workspace-copy--secondary">Expand a path to explore its subjects, skills, and learning resources.</p>
   </header>
   @if (loading()) { <p role="status">Loading paths…</p> }
   @if (error()) { <p role="alert" class="error">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }

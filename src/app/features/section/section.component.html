@@ -1,6 +1,6 @@
-    <section class="workspace-card"><p class="workspace-eyebrow">LEARNING WORKSPACE / SECTION</p><h1 class="workspace-title">Section operation</h1>
+    <section class="workspace-card workspace-card--topic"><p class="workspace-eyebrow">LEARNING WORKSPACE / SECTION</p><h1 class="workspace-title">Section operation</h1>
       <p class="workspace-copy">This Section uses the technical proof workflow. Server-validated Source Pack revisions and proof are authoritative; the frontend never decides pass, clear, skill, lore, or certificate state locally.</p>
-      <p class="warning">Future backend support may allow Section-specific verification requirements. Until then, this workspace shows the current technical proof flow honestly and only reports states returned by the server.</p></section>
+      <p class="workspace-copy workspace-copy--secondary">Import a Source Pack, complete the evaluation and audio steps, then check proof and submit a reflection. Section-specific requirements depend on future backend support.</p></section>
     @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
     <section class="workspace-card"><h2 class="workspace-heading">External chatbot workflow</h2>
       <p>Free mode copies a grounded Prompt Pack and imports the complete external chat history as audit evidence. Imported chat text is evidence only; it is not treated as a cleared Section unless a server response accepts it.</p>
@@ -43,15 +43,15 @@
       <p>Audio is transcript-only. Only a server response can change the Access Token counter, proof state, or career-skill sync state. No raw audio is uploaded.</p>
       @if (audioLoading()) { <p role="status">Loading audio evidence…</p> }
       @if (audio(); as currentAudio) { <p role="status">Access Tokens remaining: {{ currentAudio.accessTokensRemaining }}/3 · {{ currentAudio.passed ? 'AUDIO PASS' : 'NOT PASSED' }} · {{ currentAudio.tier || 'NO TIER' }}</p>
-        @if (currentAudio.penaltyLabRequired) { <p class="warning">Penalty Lab required. Complete the server-approved lab before resetting attempts.</p><button type="button" [disabled]="busy()" (click)="penaltyLab()">Confirm Penalty Lab completion</button> }
-      } @else if (!audioLoading()) { <p class="warning">Audio state not loaded; no counter is inferred.</p> }
+        @if (currentAudio.penaltyLabRequired) { <p role="status">Penalty Lab required. Complete the server-approved lab before resetting attempts.</p><button type="button" [disabled]="busy()" (click)="penaltyLab()">Confirm Penalty Lab completion</button> }
+      } @else if (!audioLoading()) { <p role="status">Audio state not loaded; no counter is inferred.</p> }
       <form class="stack" (ngSubmit)="verifyTranscript()"><label>Transcript (maximum 12,000 characters)
         <textarea name="transcript" rows="5" maxlength="12000" required [(ngModel)]="transcript"></textarea></label>
         <button [disabled]="busy() || !transcript.trim() || !!audio()?.penaltyLabRequired">{{ busy() ? 'Evaluating…' : 'Evaluate transcript' }}</button></form>
       @if (attemptsLoading() || proofLoading()) { <p role="status">Loading saved evidence…</p> }
       <p>Saved attempts: {{ attempts().length }}. Evidence supplied here is checked by the server; a client-side claim is not verification.</p>
       @for (saved of attempts(); track saved.id) { <p>{{ saved.type }} · {{ saved.state }} · {{ saved.resultLine || 'No result recorded' }}</p> }
-      @if (proof(); as verified) { <p role="status" [class.warning]="verified.state === 'CLEARED_PENDING_REFLECTION'" [class.success]="verified.state === 'VERIFIED_AND_SYNCED'">Proof: {{ verified.state }}</p>
+      @if (proof(); as verified) { <p role="status" [class.success]="verified.state === 'VERIFIED_AND_SYNCED'">Proof: {{ verified.state }}</p>
         @if (verified.state === 'CLEARED_PENDING_REFLECTION') {
           <form class="stack" (ngSubmit)="reflect()"><p>Submit the exact three-line Reflection result with two distinct CV bullets.</p>
             <label>Reflection result <textarea name="reflection" rows="4" maxlength="2000" required [(ngModel)]="reflectionText"></textarea></label>

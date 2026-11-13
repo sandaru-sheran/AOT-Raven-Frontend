@@ -25,9 +25,15 @@ export class Dashboard implements OnInit {
   protected readonly jobCheck = signal<JobCheckResponse | null>(null);
   protected readonly currency = signal('USD');
   protected readonly currencies = ['USD', 'EUR', 'GBP', 'CAD', 'AUD'] as const;
-
-  // No eligible-roles endpoint exists; never infer career eligibility from a Path.
-  protected readonly roles = signal<string[]>([]);
+  protected readonly roles = signal<string | null>(null);
+  protected readonly calculatedSalary = signal<number | null>(null);
+  protected readonly calculatedCurrency = signal('');
+  protected readonly rolesBusy = signal(false);
+  protected readonly salaryBusy = signal(false);
+  protected readonly rolesError = signal('');
+  protected readonly salaryError = signal('');
+  protected readonly rolesMessage = signal('');
+  protected readonly salaryMessage = signal('');
   protected readonly topSkills = computed(() => [...this.skills()]
     .filter(skill => skill.verified && !skill.lockedBaseline)
     .sort((a, b) => (b.verifiedAt ?? '').localeCompare(a.verifiedAt ?? ''))
@@ -40,6 +46,37 @@ export class Dashboard implements OnInit {
 
   protected selectCurrency(event: Event): void {
     this.currency.set((event.target as HTMLSelectElement).value);
+    this.calculatedSalary.set(null);
+  }
+  protected generateRoles(): void {
+    if (this.rolesBusy()) return;
+    this.rolesBusy.set(true); this.rolesError.set(''); this.rolesMessage.set('');
+    this.api.generateCareerRoles().subscribe({
+      next: value => this.roles.set(value),
+      error: error => { this.rolesError.set(failureMessage(error)); this.rolesBusy.set(false); },
+      complete: () => this.rolesBusy.set(false),
+    });
+  }
+  protected calculateSalary(): void {
+    if (this.salaryBusy()) return;
+    const currency = this.currency();
+    this.salaryBusy.set(true); this.salaryError.set(''); this.salaryMessage.set('');
+    this.api.calculateSalary(currency).subscribe({
+      next: value => { this.calculatedSalary.set(value); this.calculatedCurrency.set(currency); },
+      error: error => { this.salaryError.set(failureMessage(error)); this.salaryBusy.set(false); },
+      complete: () => this.salaryBusy.set(false),
+    });
+  }
+  protected async copyPrompt(kind: 'roles' | 'salary'): Promise<void> {
+    const skills = this.skills().filter(skill => skill.verified && !skill.lockedBaseline).map(skill => skill.skillName);
+    const prompt = kind === 'roles'
+      ? `Suggest career roles for a learner with these verified skills: ${skills.join(', ') || 'none yet'}. Explain the requirements for each role; do not claim eligibility without evidence.`
+      : `Estimate a minimum possible salary in ${this.currency()} for a learner with these verified skills: ${skills.join(', ') || 'none yet'}. Cite current job postings and their currency; do not invent a source or currency conversion.`;
+    const message = kind === 'roles' ? this.rolesMessage : this.salaryMessage;
+    const error = kind === 'roles' ? this.rolesError : this.salaryError;
+    message.set(''); error.set('');
+    try { await navigator.clipboard.writeText(prompt); message.set('Prompt copied to clipboard.'); }
+    catch { error.set('Clipboard access is unavailable.'); }
   }
   protected skillCount(path: PathResponse): number {
     const owned = this.ownedSubjects(path);

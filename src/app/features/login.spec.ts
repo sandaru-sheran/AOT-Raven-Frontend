@@ -32,14 +32,31 @@ describe('LoginView title configuration', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    const asciiTitle = fixture.nativeElement.querySelector('.ascii-title') as HTMLElement;
+    expect(asciiTitle.getAttribute('aria-label')).toBe('Configured title');
+    expect(fixture.nativeElement.querySelector('#title-text')).toBeNull();
+    expect(getComputedStyle(asciiTitle).overflowX).toBe('visible');
+    expect(asciiTitle.scrollWidth).toBeLessThanOrEqual(asciiTitle.clientWidth);
+    const diagnostic = fixture.nativeElement.querySelector('.history-line > .flex') as HTMLElement;
+    expect(asciiTitle.scrollWidth).toBeGreaterThan(diagnostic.clientWidth * 0.9);
+    const originalWidth = document.documentElement.style.width;
+    try {
+      document.documentElement.style.width = '375px';
+      expect(asciiTitle.scrollWidth).toBeLessThanOrEqual(asciiTitle.clientWidth);
+    } finally {
+      document.documentElement.style.width = originalWidth;
+    }
+
     const subtitle = fixture.nativeElement.querySelector('#title-sub') as HTMLElement;
-    expect(subtitle.textContent?.trim()).toBe('Configured subtitle');
+    expect(subtitle.querySelector('span')?.textContent?.trim()).toBe('Configured subtitle');
+    expect(subtitle.querySelector('.title-collective')?.textContent?.trim()).toBe('[ ELITE HACKER COLLECTIVE ]');
     expect(fixture.componentInstance.titleConfig().titleText).toBe('Configured title');
     fixture.componentInstance.setLayout('classic');
     fixture.detectChanges();
     const title = fixture.nativeElement.querySelector('#title-text') as HTMLElement;
     expect(title.textContent?.trim()).toBe('Configured title');
     expect(title.style.fontSize).toBe('4rem');
+    expect(fixture.nativeElement.querySelector('.title-collective')).toBeNull();
     http.verify();
   });
 
@@ -114,7 +131,7 @@ describe('LoginView title configuration', () => {
     http.verify();
   });
 
-  it('shows failure and warning diagnostic values when the gateway is offline', async () => {
+  it('shows failure and neutral diagnostic values when the gateway is offline', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
@@ -135,7 +152,8 @@ describe('LoginView title configuration', () => {
     expect(rows[0].textContent).toContain('OFFLINE');
     expect(rows[0].querySelector('.t-err')).not.toBeNull();
     expect(rows[1].textContent).toContain('UNVERIFIED');
-    expect(rows[1].querySelector('.t-warn')).not.toBeNull();
+    expect(rows[1].textContent).toContain('[ INFO ]');
+    expect(rows[1].querySelector('.t-sys')).not.toBeNull();
     http.verify();
   });
 });
