@@ -2,19 +2,21 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgModel } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AotrApi } from '../core/api/aotr-api';
-import { SectionResponse, SubjectResponse } from '../shared/models/api.models';
+import { PathResponse, SectionResponse, SubjectResponse } from '../shared/models/api.models';
 import { ApiFailure } from '../core/api/api-error';
 import { BuilderView } from './builder/builder.component';
 
 describe('The Forge manual entry', () => {
-  const api = jasmine.createSpyObj<AotrApi>('AotrApi', ['createSubject', 'createSection']);
+  const api = jasmine.createSpyObj<AotrApi>('AotrApi', ['importPath', 'paths', 'importSubjects', 'importSections']);
 
   beforeEach(() => {
-    api.createSubject.calls.reset(); api.createSection.calls.reset();
-    api.createSubject.and.returnValue(of({ id: 's1' } as SubjectResponse));
-    api.createSection.and.returnValue(of({ id: 'section-1' } as SectionResponse));
+    api.importPath.calls.reset(); api.paths.calls.reset(); api.importSubjects.calls.reset(); api.importSections.calls.reset();
+    api.importPath.and.returnValue(of({ id: 'path-1' } as PathResponse));
+    api.paths.and.returnValue(of([{ id: 'path-1', code: 'AI' } as PathResponse]));
+    api.importSubjects.and.returnValue(of([{ id: 's1' } as SubjectResponse]));
+    api.importSections.and.returnValue(of([{ id: 'section-1' } as SectionResponse]));
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AotrApi, useValue: api }] });
   });
 
@@ -68,7 +70,7 @@ describe('The Forge manual entry', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Certificate evidence submitted');
   });
 
-  it('retains Path request fields but reports the missing Path create endpoint truthfully', () => {
+  it('saves Path through the structured import endpoint with trimmed metadata', () => {
     const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
     const form = openPanel(fixture, 'Path');
     for (const field of ['pathCode', 'displayName', 'pathDescription', 'pathCertificates', 'pathDomain']) {
@@ -76,9 +78,12 @@ describe('The Forge manual entry', () => {
     }
     expect(form.textContent).toContain('GITHUB_PROOF');
     input(fixture, form, 'pathCode', 'AI'); input(fixture, form, 'displayName', 'Artificial Intelligence');
+    input(fixture, form, 'pathCertificates', ' Cert A \n\nCert B');
     save(fixture, form);
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('no Path creation endpoint');
-    expect(api.createSubject).not.toHaveBeenCalled();
+    expect(api.importPath).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+      code: 'AI', displayName: 'Artificial Intelligence', relatedCertificates: ['Cert A', 'Cert B'],
+    }));
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('Path record saved');
   });
 
   it('saves a Subject through its parent Path code with typed skills and capability selections', () => {
@@ -92,17 +97,19 @@ describe('The Forge manual entry', () => {
     const github = Array.from(form.querySelectorAll('label')).find(label => label.textContent?.includes('GITHUB_PROOF'))?.querySelector('input') as HTMLInputElement;
     github.click(); fixture.detectChanges();
     save(fixture, form);
-    expect(api.createSubject).toHaveBeenCalledOnceWith('AI', jasmine.objectContaining({
+    expect(api.paths).toHaveBeenCalledTimes(1);
+    expect(api.importSubjects).toHaveBeenCalledOnceWith('path-1', [jasmine.objectContaining({
       name: 'Foundations', skills: [{ name: 'Reasoning', tier: 'BASIC', description: null }],
       relatedCertificates: ['Cert A', 'Cert B'], capabilities: ['GITHUB_PROOF'],
-    }));
-    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('not persisted');
+    })]);
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('Subject record saved');
   });
 
   it('saves a Section with parent ID, URL list and separate proof flags', () => {
     const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
     const form = openPanel(fixture, 'Section');
     input(fixture, form, 'sectionSubjectId', 'subject-1');
+    input(fixture, form, 'sectionName', 'Introduction');
     input(fixture, form, 'skillKey', 'train'); input(fixture, form, 'skillName', 'Training');
     input(fixture, form, 'resourceUrls', 'https://example.com/one\nhttps://example.com/two');
     const proof = form.elements.namedItem('githubProofRequired') as HTMLInputElement;
@@ -110,25 +117,79 @@ describe('The Forge manual entry', () => {
       .find(element => element.nativeElement === proof)?.injector.get(NgModel);
     proofModel?.viewToModelUpdate(true); fixture.detectChanges();
     save(fixture, form);
-    expect(api.createSection).toHaveBeenCalledOnceWith('subject-1', jasmine.objectContaining({
-      skillKey: 'train', sectionOrder: 1, resourceUrls: ['https://example.com/one', 'https://example.com/two'],
+    expect(api.importSections).toHaveBeenCalledOnceWith('subject-1', [jasmine.objectContaining({
+      sectionName: 'Introduction', skillKey: 'train', sectionOrder: 1, resourceUrls: ['https://example.com/one', 'https://example.com/two'],
       labRequired: false, githubProofRequired: true,
-    }));
+    })]);
   });
 
   it('rejects invalid resource URLs and surfaces backend errors', () => {
     const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
     const form = openPanel(fixture, 'Section');
     input(fixture, form, 'sectionSubjectId', 'subject-1');
+    input(fixture, form, 'sectionName', 'Introduction');
     input(fixture, form, 'skillKey', 'train'); input(fixture, form, 'skillName', 'Training');
     input(fixture, form, 'resourceUrls', 'javascript:alert(1)');
     save(fixture, form);
-    expect(api.createSection).not.toHaveBeenCalled();
+    expect(api.importSections).not.toHaveBeenCalled();
     expect(form.textContent).toContain('HTTP or HTTPS');
     input(fixture, form, 'resourceUrls', 'https://example.com');
-    api.createSection.and.returnValue(throwError(() => new ApiFailure('missing', 'The requested resource was not found.', 404, null, null)));
+    api.importSections.and.returnValue(throwError(() => new ApiFailure('missing', 'The requested resource was not found.', 404, null, null)));
     save(fixture, form);
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('not found');
+  });
+
+  it('does not import a Subject without a matching parent path', () => {
+    api.paths.and.returnValue(of([]));
+    const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
+    const form = openPanel(fixture, 'Subject');
+    input(fixture, form, 'subjectPathCode', 'MISSING'); input(fixture, form, 'subjectName', 'Foundations');
+    save(fixture, form);
+    expect(api.importSubjects).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('was not found');
+    expect((form.querySelector('button:not([type])') as HTMLButtonElement).disabled).toBeFalse();
+  });
+
+  it('reports Path import failures and permits retry without losing the draft', () => {
+    api.importPath.and.returnValue(throwError(() => new ApiFailure('network', 'The API could not be reached.', 0, null, null)));
+    const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
+    const form = openPanel(fixture, 'Path');
+    input(fixture, form, 'pathCode', 'AI'); input(fixture, form, 'displayName', 'AI');
+    save(fixture, form);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('could not be reached');
+    expect((fixture.componentInstance as unknown as { path: { code: string } }).path.code).toBe('AI');
+    api.importPath.and.returnValue(of({ id: 'path-1' } as PathResponse));
+    save(fixture, form);
+    expect(api.importPath).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('Path record saved');
+  });
+
+  it('blocks duplicate imports during a pending request and cancels it on destruction', () => {
+    const pending = new Subject<PathResponse>();
+    api.importPath.and.returnValue(pending.asObservable());
+    const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
+    const form = openPanel(fixture, 'Path');
+    input(fixture, form, 'pathCode', 'AI'); input(fixture, form, 'displayName', 'AI');
+    save(fixture, form);
+    expect((form.querySelector('button:not([type])') as HTMLButtonElement).disabled).toBeTrue();
+    save(fixture, form);
+    expect(api.importPath).toHaveBeenCalledTimes(1);
+    expect(pending.observed).toBeTrue();
+    fixture.destroy();
+    expect(pending.observed).toBeFalse();
+  });
+
+  it('requires a Section name and rejects URLs containing credentials', () => {
+    const fixture = TestBed.createComponent(BuilderView); fixture.detectChanges();
+    const form = openPanel(fixture, 'Section');
+    input(fixture, form, 'sectionSubjectId', 'subject-1');
+    input(fixture, form, 'skillKey', 'train'); input(fixture, form, 'skillName', 'Training');
+    save(fixture, form);
+    expect(api.importSections).not.toHaveBeenCalled();
+    input(fixture, form, 'sectionName', 'Introduction');
+    input(fixture, form, 'resourceUrls', 'https://user:secret@example.com/path');
+    save(fixture, form);
+    expect(api.importSections).not.toHaveBeenCalled();
   });
 
   it('preserves entered data while switching between collapsed panels', () => {

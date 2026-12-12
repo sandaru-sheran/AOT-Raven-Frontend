@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AotrApi } from '../core/api/aotr-api';
 import { ApiFailure } from '../core/api/api-error';
 import { Dashboard } from './dashboard/dashboard.component';
@@ -70,6 +70,11 @@ describe('Terminal feature views', () => {
     expect(Array.from(headings, heading => heading.textContent?.trim())).toEqual(['›Add Path', '›Add Subject', '›Add Section']);
     expect(getComputedStyle(headings[0]).color).toBe('rgb(255, 255, 255)');
     expect(getComputedStyle(headings[0]).fontSize).toBe('22px');
+    expect(Array.from(page.querySelectorAll('section.workspace-card:not(.workspace-card--topic) > p.workspace-copy--secondary'), description => description.textContent?.trim())).toEqual([
+      'Initialize a new learning vector and define foundational metadata.',
+      'Configure core subject modules within an active learning path.',
+      'Deploy specific video segments and external curriculum resources.',
+    ]);
     expect(page.querySelector('.warning, .workspace-card--warning')).toBeNull();
   });
 
@@ -111,60 +116,24 @@ describe('Terminal feature views', () => {
     expect(salary.textContent).toContain('Currency conversion is not available yet');
   });
 
-  it('generates career roles and shows errors without dropping the previous result', () => {
-    const pending = new Subject<string>();
-    api.generateCareerRoles.and.returnValue(pending);
+  it('shows career telemetry without role generation or prompt actions', () => {
     const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
     const card = fixture.nativeElement.querySelector('[aria-label="Eligible career roles"]') as HTMLElement;
-    const generate = card.querySelector('button') as HTMLButtonElement;
-    expect(generate.textContent).toContain('[ Generate Roles ]');
-    generate.click(); fixture.detectChanges();
-    expect(api.generateCareerRoles).toHaveBeenCalledTimes(1);
-    expect(generate.disabled).toBeTrue();
-    pending.next('Security Analyst'); pending.complete(); fixture.detectChanges();
-    expect(card.textContent).toContain('Security Analyst');
-    api.generateCareerRoles.and.returnValue(throwError(() => new Error('failure')));
-    generate.click(); fixture.detectChanges();
-    expect(card.textContent).toContain('Security Analyst');
-    expect(card.querySelector('[role="alert"]')?.textContent).toContain('The request could not be completed.');
+    expect(card.textContent).toContain('No eligible roles available yet.');
+    expect(card.querySelector('button')).toBeNull();
+    expect(api.generateCareerRoles).not.toHaveBeenCalled();
   });
 
-  it('calculates salary in the selected currency without treating it as a source-backed job check', () => {
-    const pending = new Subject<number>();
-    api.calculateSalary.and.returnValue(pending);
+  it('keeps the salary currency selector without salary calculation or prompt actions', () => {
     const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
     const card = fixture.nativeElement.querySelector('[aria-label="Minimum possible salary"]') as HTMLElement;
     const select = card.querySelector('select') as HTMLSelectElement;
+    expect(select.value).toBe('USD');
+    expect(card.querySelector('button')).toBeNull();
     select.value = 'EUR'; select.dispatchEvent(new Event('change')); fixture.detectChanges();
-    const calculate = card.querySelector('button') as HTMLButtonElement;
-    calculate.click(); fixture.detectChanges();
-    expect(api.calculateSalary).toHaveBeenCalledWith('EUR');
-    expect(calculate.disabled).toBeTrue();
-    pending.next(45000); pending.complete(); fixture.detectChanges();
-    expect(card.textContent).toContain('EUR 45000 (calculated estimate)');
-    select.value = 'GBP'; select.dispatchEvent(new Event('change')); fixture.detectChanges();
-    expect(card.textContent).not.toContain('EUR 45000');
+    expect(select.value).toBe('EUR');
     expect(card.textContent).toContain('Not available');
-  });
-
-  it('copies role and salary prompts using only verified skills', async () => {
-    api.verifiedSkills.and.returnValue(of([
-      { id: 'a', sectionId: 'a', skillName: 'Security', path: 'AI', verified: true, lockedBaseline: false, verifiedAt: null },
-      { id: 'b', sectionId: 'b', skillName: 'Hidden baseline', path: 'AI', verified: false, lockedBaseline: true, verifiedAt: null },
-    ]));
-    const writeText = jasmine.createSpy('writeText').and.resolveTo();
-    spyOnProperty(navigator, 'clipboard', 'get').and.returnValue({ writeText } as unknown as Clipboard);
-    const fixture = TestBed.createComponent(Dashboard); fixture.detectChanges();
-    const cards = fixture.nativeElement.querySelectorAll('.dashboard-overview-grid > section') as NodeListOf<HTMLElement>;
-    (cards[0].querySelectorAll('button')[1] as HTMLButtonElement).click();
-    await fixture.whenStable(); fixture.detectChanges();
-    expect(writeText.calls.mostRecent().args[0]).toContain('Security');
-    expect(writeText.calls.mostRecent().args[0]).not.toContain('Hidden baseline');
-    expect(cards[0].querySelector('[role="status"]')?.textContent).toContain('copied');
-    (cards[1].querySelectorAll('button')[1] as HTMLButtonElement).click();
-    await fixture.whenStable(); fixture.detectChanges();
-    expect(writeText.calls.mostRecent().args[0]).toContain('USD');
-    expect(writeText.calls.mostRecent().args[0]).toContain('job postings');
+    expect(api.calculateSalary).not.toHaveBeenCalled();
   });
 
   it('filters owned subjects by Path independent of request ordering', () => {

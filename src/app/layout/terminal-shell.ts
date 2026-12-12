@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostListener, ViewChild, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { filter } from 'rxjs';
+import { filter, Subscription } from 'rxjs';
 import { CommandBus } from '../core/cli/command-bus.service';
 import { CliBufferComponent } from '../shared/cli-buffer/cli-buffer.component';
 import { ThemeService } from '../core/theme/theme.service';
-import { AotrApi } from '../core/api/aotr-api';
 import { TerminalBreadcrumbService } from '../core/terminal/terminal-breadcrumb.service';
 
 @Component({
@@ -20,25 +20,26 @@ export class TerminalShell {
   readonly pages = [
     { label: 'DASHBOARD', url: '/dashboard' },
     { label: 'LIBRARY', url: '/subjects' },
-    { label: 'THE FORGE', url: '/builder' },
     { label: 'LOADOUT', url: '/career-sheet' },
+    { label: 'THE FORGE', url: '/builder' },
     { label: 'CERTS', url: '/certificates' },
     { label: 'SYS_PREFS', url: '/settings' },
   ];
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   @ViewChild('commandInput') private commandInput?: ElementRef<HTMLInputElement>;
   readonly commandBus = inject(CommandBus);
-  readonly api = inject(AotrApi);
   readonly breadcrumb = inject(TerminalBreadcrumbService);
   command = '';
   output = '';
   bufferTarget = '';
   bufferOpen = false;
   private historyIndex = 0;
+  private commandRequest?: Subscription;
 
   constructor() {
     this.updateRoutePrompt(this.router.url);
-    this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+    this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
       .subscribe(event => this.updateRoutePrompt(event.urlAfterRedirects));
   }
 
@@ -79,23 +80,27 @@ export class TerminalShell {
   runCommand(): void {
     const raw = this.command.trim();
     if (!raw) return;
-    this.commandBus.run(raw).subscribe(result => {
-      this.bufferOpen = !!result.openBuffer;
-      this.bufferTarget = raw.split(/\s+/)[1] || raw.split(/\s+/)[0];
-      this.output = result.output;
+    this.commandRequest?.unsubscribe();
+    this.output = '';
+    this.commandRequest = this.commandBus.run(raw).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.bufferOpen = !!result.openBuffer;
+        this.bufferTarget = '';
+        this.output = result.output;
+      },
+      error: error => { this.output = error?.message || 'Command failed.'; },
     });
     this.command = '';
     this.historyIndex = this.commandBus.history().length;
   }
 
-  submitBuffer(content: string): void {
-    const target = this.bufferTarget || 'workspace';
-    this.api.importChatResult({ targetId: target, promptType: target, chatLog: content }).subscribe({
-      next: result => { this.output = result.accepted ? `Imported ${result.parserLine || 'chat result'} successfully.` : 'Chat result rejected by server parser.'; this.bufferOpen = false; },
-      error: error => { this.output = error?.message || 'Chat import failed.'; this.bufferOpen = false; },
-    });
+  submitBuffer(_content: string): void {
+    if (!this.bufferOpen) return;
+    this.output = 'Chat import is not available in the CLI; use the corresponding workspace controls.';
   }
-  closeBuffer(): void { this.bufferOpen = false; }
+  closeBuffer(): void {
+    this.bufferOpen = false;
+  }
 
   private updateRoutePrompt(url: string): void {
     const clean = url.split(/[?#]/)[0] || '/dashboard';

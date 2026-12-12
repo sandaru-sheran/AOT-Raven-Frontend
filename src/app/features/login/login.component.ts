@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { Session } from '../../core/auth/session';
 import { AotrApi } from '../../core/api/aotr-api';
+import { ApiFailure } from '../../core/api/api-error';
 import { LayoutMode, ThemePreset, ThemeService, TitleStyle } from '../../core/theme/theme.service';
 
 interface TermLine {
@@ -32,7 +33,7 @@ interface TitleConfig {
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
-export class LoginView implements OnInit {
+export class LoginView implements OnInit, OnDestroy {
   private readonly api = inject(AotrApi);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
@@ -57,7 +58,11 @@ export class LoginView implements OnInit {
   currentCommand = '';
   private usernameCache = '';
   private emailCache = '';
-  private activeRequest?: Subscription;
+  private readonly pendingRequests = new Subscription();
+  private titleRequest?: Subscription;
+  private redirectTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
+  private diagnosticsRunning = false;
 
   readonly asciiBanner = [
     ' █████╗ ███████╗ ██████╗███████╗███╗   ██╗██████╗  █████╗ ███╗   ██╗████████╗',
@@ -77,11 +82,18 @@ export class LoginView implements OnInit {
   ].join('\n');
 
   async ngOnInit(): Promise<void> {
-    this.http.get<TitleConfig>('assets/theme.config.json').subscribe({
+    this.titleRequest = this.http.get<TitleConfig>('assets/theme.config.json').subscribe({
       next: config => this.titleConfig.set(config),
       error: error => console.error('Unable to load title configuration.', error),
     });
     await this.runBootDiagnostics();
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.pendingRequests.unsubscribe();
+    this.titleRequest?.unsubscribe();
+    if (this.redirectTimer) clearTimeout(this.redirectTimer);
   }
 
   isPasswordInput(): boolean {
@@ -93,14 +105,11 @@ export class LoginView implements OnInit {
   }
 
   onInputKeyDown(event: KeyboardEvent): void {
-    if (!event.ctrlKey || event.key.toLowerCase() !== 'c') return;
+    if (!event.ctrlKey || event.key.toLowerCase() !== 'c' || this.busy() || this.booting()) return;
 
     event.preventDefault();
     event.stopPropagation();
     this.currentCommand = '';
-    this.activeRequest?.unsubscribe();
-    this.activeRequest = undefined;
-    this.busy.set(false);
     this.resetPrompt('^C');
     this.focusInput();
   }
@@ -130,6 +139,8 @@ export class LoginView implements OnInit {
   }
 
   async runBootDiagnostics(): Promise<void> {
+    if (this.destroyed || this.busy() || this.diagnosticsRunning) return;
+    this.diagnosticsRunning = true;
     this.booting.set(true);
     this.history.set([]);
     const t0 = performance.now();
@@ -138,40 +149,50 @@ export class LoginView implements OnInit {
     let latency = 'OFFLINE';
 
     try {
-      const health = await firstValueFrom(
-        this.api.health()
-      );
+      const health = await firstValueFrom(this.api.health());
+      if (this.destroyed) return;
       apiUp = health?.status === 'UP';
       version = health?.version || '1.0.0';
       latency = `${Math.max(1, Math.round(performance.now() - t0))}ms`;
     } catch {
+      if (this.destroyed) return;
       apiUp = false;
     }
 
     await this.sleep(300);
+    if (this.destroyed) return;
     this.print(`ASCENDANT_OS v${version}-raven`, 'sys');
     await this.sleep(400);
+    if (this.destroyed) return;
     this.print('Initializing diagnostics & server checks...', 'sys');
     await this.sleep(600);
+    if (this.destroyed) return;
 
     this.printDiagnostic(apiUp ? '[  OK  ]' : '[ FAIL ]', 'Auth & REST Gateway (/api/v1/health)', latency, apiUp ? 'ok' : 'err');
     await this.sleep(400);
+    if (this.destroyed) return;
     this.printDiagnostic(apiUp ? '[  OK  ]' : '[ INFO ]', 'Core Data Nodes (MySQL 8.0 / Flyway V1-V11)', apiUp ? 'ONLINE' : 'UNVERIFIED', apiUp ? 'ok' : 'sys');
     await this.sleep(500);
+    if (this.destroyed) return;
     this.printDiagnostic('[ INFO ]', 'Level 1 Baseline Vault: secure, unverified', 'LOCKED', 'sys');
     await this.sleep(400);
+    if (this.destroyed) return;
 
     // Check for existing session via HttpOnly cookie
     if (apiUp) {
       try {
         const hydrated = await firstValueFrom(this.session.hydrate());
+        if (this.destroyed) return;
         if (hydrated && this.session.signedIn()) {
           this.print(`Session restored. Welcome, ${this.session.email}. Redirecting to /dashboard...`, 'ok');
           this.booting.set(false);
-          setTimeout(() => this.router.navigateByUrl('/dashboard'), 500);
+          this.busy.set(true);
+          this.scheduleRedirect();
+          this.diagnosticsRunning = false;
           return;
         }
       } catch {
+        if (this.destroyed) return;
         // No valid session cookie — proceed to login prompt
       }
     }
@@ -179,11 +200,13 @@ export class LoginView implements OnInit {
     this.print("Identity interface secured. Type 'login', 'register', or 'help'.", 'sys');
 
     this.booting.set(false);
+    this.diagnosticsRunning = false;
     this.focusInput();
   }
 
   async onEnter(): Promise<void> {
-    const raw = this.currentCommand.trim();
+    if (this.booting() || this.busy()) return;
+    const raw = this.isPasswordInput() ? this.currentCommand : this.currentCommand.trim();
     this.currentCommand = '';
 
     this.print(this.isPasswordInput() ? '*'.repeat(raw.length) : raw, 'cmd', this.promptPrefix());
@@ -210,7 +233,11 @@ export class LoginView implements OnInit {
         break;
 
       case 'LOGIN_PASS':
-        await this.executeLogin(this.usernameCache, raw);
+        if (!raw.trim()) {
+          this.print('Password cannot be empty.', 'err');
+          return;
+        }
+        this.executeLogin(this.usernameCache, raw);
         break;
 
       case 'REG_USER':
@@ -228,7 +255,7 @@ export class LoginView implements OnInit {
         break;
 
       case 'REG_EMAIL':
-        if (!raw.includes('@')) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
           this.print('Enter a valid email address.', 'err');
           return;
         }
@@ -238,7 +265,11 @@ export class LoginView implements OnInit {
         break;
 
       case 'REG_PASS':
-        await this.executeRegister(this.usernameCache, this.emailCache, raw);
+        if (!raw.trim()) {
+          this.print('Password cannot be empty.', 'err');
+          return;
+        }
+        this.executeRegister(this.usernameCache, this.emailCache, raw);
         break;
     }
     this.focusInput();
@@ -308,45 +339,45 @@ export class LoginView implements OnInit {
   private executeLogin(username: string, password: string): void {
     this.busy.set(true);
     this.print('Authenticating via POST /api/v1/auth/login...', 'sys');
-    this.activeRequest = this.api.login(username, password).subscribe({
+    const request = this.api.login(username, password).subscribe({
       next: () => this.hydrateAndRedirect(username),
-      error: (err: any) => {
-        const msg = err?.error?.message || err?.message || 'Invalid credentials.';
+      error: (err: unknown) => {
+        const msg = err instanceof ApiFailure ? err.message : 'Invalid credentials.';
         this.print(`ACCESS DENIED: ${msg}`, 'err');
         this.resetPrompt();
         this.busy.set(false);
       },
-      complete: () => this.busy.set(false),
     });
+    this.pendingRequests.add(request);
   }
 
   private executeRegister(username: string, email: string, password: string): void {
     this.busy.set(true);
     this.print('Provisioning Level 1 account via POST /api/v1/auth/register...', 'sys');
-    this.activeRequest = this.api.register(username, email, password).subscribe({
+    const request = this.api.register(username, email, password).subscribe({
       next: () => this.hydrateAndRedirect(username),
-      error: (err: any) => {
-        const msg = err?.error?.message || err?.message || 'Registration failed.';
+      error: (err: unknown) => {
+        const msg = err instanceof ApiFailure ? err.message : 'Registration failed.';
         this.print(`REGISTRATION FAILED: ${msg}`, 'err');
         this.resetPrompt();
         this.busy.set(false);
       },
-      complete: () => this.busy.set(false),
     });
+    this.pendingRequests.add(request);
   }
 
   private hydrateAndRedirect(username: string): void {
-    this.session.hydrate().subscribe({
+    const request = this.session.hydrate().subscribe({
       next: (hydrated: boolean) => {
-        if (hydrated) {
+        if (hydrated && this.session.signedIn()) {
           const email = this.session.email ?? username;
           this.print(`ACCESS GRANTED. Welcome, ${email}. Redirecting to /dashboard...`, 'ok');
-          setTimeout(() => this.router.navigateByUrl('/dashboard'), 500);
+          this.scheduleRedirect();
         } else {
           this.print('Session hydration failed. Please try again.', 'err');
           this.resetPrompt();
+          this.busy.set(false);
         }
-        this.busy.set(false);
       },
       error: () => {
         this.print('Session hydration failed. Please try again.', 'err');
@@ -354,12 +385,33 @@ export class LoginView implements OnInit {
         this.busy.set(false);
       },
     });
+    this.pendingRequests.add(request);
+  }
+
+  private scheduleRedirect(): void {
+    if (this.destroyed) return;
+    this.redirectTimer = setTimeout(() => {
+      this.redirectTimer = undefined;
+      void this.router.navigateByUrl('/dashboard').then(navigated => {
+        if (!navigated && !this.destroyed) {
+          this.busy.set(false);
+          this.resetPrompt('Unable to open the dashboard. Please try again.');
+        }
+      }).catch(() => {
+        if (!this.destroyed) {
+          this.busy.set(false);
+          this.resetPrompt('Unable to open the dashboard. Please try again.');
+        }
+      });
+    }, 500);
   }
 
   private resetPrompt(notice?: string): void {
     if (notice) this.print(notice, 'sys');
     this.state.set('INIT');
     this.promptPrefix.set('root@raven:~$');
+    this.usernameCache = '';
+    this.emailCache = '';
   }
 
   setLayout(l: LayoutMode): void { this.themes.setLayout(l); }

@@ -38,7 +38,7 @@ export const routes: Routes = [
       { path: 'job-check', canActivate: [authGuard, ambushLockGuard], component: JobCheckView },
       { path: 'raven-core', canActivate: [authGuard, ambushLockGuard], component: RavenCoreView },
       { path: 'settings', canActivate: [authGuard, ambushLockGuard], component: SysPrefsView },
-      { path: '**', component: WorkspaceView, data: { title: 'Command not found', description: 'This address does not match a workspace view.' } },
+      { path: '**', canActivate: [authGuard, ambushLockGuard], component: WorkspaceView, data: { title: 'Command not found', description: 'This address does not match a workspace view.' } },
     ],
   },
 ];

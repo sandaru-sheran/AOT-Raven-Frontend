@@ -1,10 +1,9 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { AotrApi } from '../../core/api/aotr-api';
-import { CareerSkillResponse, JobCheckResponse, PathResponse, PreferencesResponse, SectionResponse, SubjectResponse } from '../../shared/models/api.models';
+import { CareerSkillResponse, JobCheckResponse, PathResponse, SectionResponse, SubjectResponse } from '../../shared/models/api.models';
 import { pathPercent } from '../../shared/learning-cards/learning-cards';
-import { previewPaths, previewSubjects } from '../../shared/learning-cards/learning-mock-data';
 import { failureMessage } from '../ui-state';
 
 @Component({
@@ -14,8 +13,11 @@ import { failureMessage } from '../ui-state';
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
-export class Dashboard implements OnInit {
+export class Dashboard implements OnInit, OnDestroy {
   private readonly api = inject(AotrApi);
+  private loadRequest?: Subscription;
+  private rolesRequest?: Subscription;
+  private salaryRequest?: Subscription;
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly paths = signal<PathResponse[]>([]);
@@ -38,21 +40,37 @@ export class Dashboard implements OnInit {
     .filter(skill => skill.verified && !skill.lockedBaseline)
     .sort((a, b) => (b.verifiedAt ?? '').localeCompare(a.verifiedAt ?? ''))
     .slice(0, 5));
-  protected readonly displayPaths = computed(() => this.paths().length ? this.paths() : this.subjects().length ? [] : previewPaths);
+  protected readonly displayPaths = computed(() => this.paths());
   protected readonly salary = computed(() => this.jobCheck()?.lowestSalary ?? null);
   protected readonly salaryCurrency = computed(() => this.salary()?.match(/\b(?:USD|EUR|GBP|CAD|AUD)\b/i)?.[0]?.toUpperCase() ?? null);
 
   ngOnInit(): void { this.load(); }
+  ngOnDestroy(): void {
+    this.loadRequest?.unsubscribe();
+    this.rolesRequest?.unsubscribe();
+    this.salaryRequest?.unsubscribe();
+  }
 
   protected selectCurrency(event: Event): void {
-    this.currency.set((event.target as HTMLSelectElement).value);
+    const selected = (event.target as HTMLSelectElement).value;
+    if (!this.currencies.some(option => option === selected)) return;
+    if (selected === this.currency()) return;
+    this.salaryRequest?.unsubscribe();
+    this.salaryBusy.set(false);
+    this.salaryError.set('');
+    this.salaryMessage.set('');
+    this.currency.set(selected);
     this.calculatedSalary.set(null);
+    this.calculatedCurrency.set('');
   }
   protected generateRoles(): void {
     if (this.rolesBusy()) return;
     this.rolesBusy.set(true); this.rolesError.set(''); this.rolesMessage.set('');
-    this.api.generateCareerRoles().subscribe({
-      next: value => this.roles.set(value),
+    this.rolesRequest = this.api.generateCareerRoles().subscribe({
+      next: value => {
+        if (typeof value === 'string') this.roles.set(value.trim() || null);
+        else this.rolesError.set('The roles response was invalid.');
+      },
       error: error => { this.rolesError.set(failureMessage(error)); this.rolesBusy.set(false); },
       complete: () => this.rolesBusy.set(false),
     });
@@ -61,8 +79,16 @@ export class Dashboard implements OnInit {
     if (this.salaryBusy()) return;
     const currency = this.currency();
     this.salaryBusy.set(true); this.salaryError.set(''); this.salaryMessage.set('');
-    this.api.calculateSalary(currency).subscribe({
-      next: value => { this.calculatedSalary.set(value); this.calculatedCurrency.set(currency); },
+    this.salaryRequest = this.api.calculateSalary(currency).subscribe({
+      next: value => {
+        if (this.currency() !== currency) return;
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+          this.salaryError.set('The salary response was invalid.');
+          return;
+        }
+        this.calculatedSalary.set(value);
+        this.calculatedCurrency.set(currency);
+      },
       error: error => { this.salaryError.set(failureMessage(error)); this.salaryBusy.set(false); },
       complete: () => this.salaryBusy.set(false),
     });
@@ -80,27 +106,39 @@ export class Dashboard implements OnInit {
   }
   protected skillCount(path: PathResponse): number {
     const owned = this.ownedSubjects(path);
-    return owned.length ? new Set(owned.flatMap(subject => (subject.skills ?? []).map(skill => skill.name.toLowerCase()))).size
-      : this.isPreview(path) ? new Set(previewSubjects.flatMap(subject => (subject.skills ?? []).map(skill => skill.name.toLowerCase()))).size : 0;
+    return new Set(owned.flatMap(subject => (subject.skills ?? []).map(skill => skill.name.toLowerCase()))).size;
   }
   protected subjectCount(path: PathResponse): number {
-    const owned = this.ownedSubjects(path);
-    return owned.length ? owned.length : this.isPreview(path) ? previewSubjects.length : 0;
+    return this.ownedSubjects(path).length;
   }
   protected pathProgress(path: PathResponse): number | null {
-    return this.isPreview(path) ? null : pathPercent(path, this.subjects(), this.sections());
-  }
-  private isPreview(path: PathResponse): boolean {
-    return this.paths().length === 0 && path.id === previewPaths[0]?.id;
+    return pathPercent(path, this.subjects(), this.sections());
   }
   private ownedSubjects(path: PathResponse): SubjectResponse[] {
     return this.subjects().filter(subject => subject.pathId === path.id && subject.pathPlacement !== 'OUTSIDE');
   }
 
   protected load(): void {
+    this.loadRequest?.unsubscribe();
     this.loading.set(true);
     this.error.set('');
-    forkJoin({
+    this.paths.set([]);
+    this.subjects.set([]);
+    this.sections.set([]);
+    this.skills.set([]);
+    this.jobCheck.set(null);
+    this.rolesRequest?.unsubscribe();
+    this.salaryRequest?.unsubscribe();
+    this.rolesBusy.set(false);
+    this.salaryBusy.set(false);
+    this.roles.set(null);
+    this.calculatedSalary.set(null);
+    this.calculatedCurrency.set('');
+    this.rolesError.set('');
+    this.salaryError.set('');
+    this.rolesMessage.set('');
+    this.salaryMessage.set('');
+    this.loadRequest = forkJoin({
       paths: this.api.paths(),
       subjects: this.api.subjects(),
       skills: this.api.verifiedSkills(),
@@ -109,7 +147,7 @@ export class Dashboard implements OnInit {
     }).pipe(switchMap(data => {
       const owned = data.subjects.filter(subject => subject.pathPlacement !== 'OUTSIDE');
       return forkJoin({ data: of(data), sections: owned.length
-        ? forkJoin(owned.map(subject => this.api.sections(subject.id))).pipe(catchError(() => of([] as SectionResponse[][])))
+        ? forkJoin(owned.map(subject => this.api.sections(subject.id).pipe(catchError(() => of([] as SectionResponse[])))))
         : of([] as SectionResponse[][]) });
     })).subscribe({
       next: ({ data, sections }) => {

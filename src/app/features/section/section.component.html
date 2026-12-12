@@ -4,7 +4,7 @@
     @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
     <section class="workspace-card"><h2 class="workspace-heading">External chatbot workflow</h2>
       <p>Free mode copies a grounded Prompt Pack and imports the complete external chat history as audit evidence. Imported chat text is evidence only; it is not treated as a cleared Section unless a server response accepts it.</p>
-      <div class="actions"><button type="button" (click)="copyPromptPack()">[ 📋 COPY PROMPT PACK ]</button><button type="button" (click)="openChatImport()">[ 📥 PASTE CHAT HISTORY &amp; RESULT ]</button></div>
+      <div class="actions"><button type="button" [disabled]="busy() || !sectionName()" (click)="copyPromptPack()">[ 📋 COPY PROMPT PACK ]</button><button type="button" (click)="openChatImport()">[ 📥 PASTE CHAT HISTORY &amp; RESULT ]</button></div>
       @if (workflowMessage()) { <p class="success" role="status">{{ workflowMessage() }}</p> }
       <div class="rv-block"><button type="button" class="rv-hd" (click)="toggleEvaluation('quiz')" [attr.aria-expanded]="evaluationOpen('quiz')"><span class="rv-chev" [class.open]="evaluationOpen('quiz')" aria-hidden="true">›</span>Quiz</button>
         @if (evaluationOpen('quiz')) { <div class="rv-indent rv-block-content"><app-mock-verification kind="Section Quiz" [target]="sectionName()" /></div> }
@@ -17,7 +17,7 @@
       <p>Paste the exact AOTR-PACK v1 content. Server validation checks headers, headings, source tags and URLs; local text is never trusted as proof.</p>
       <form class="stack" (ngSubmit)="importPack()">
         <label>Pack content <textarea name="pack" rows="9" maxlength="200000" [(ngModel)]="packText" required></textarea></label>
-        <div class="actions"><button [disabled]="busy() || !packText.trim()">{{ busy() ? 'Importing…' : 'Validate and import' }}</button>
+        <div class="actions"><button [disabled]="busy() || !sectionName() || !packText.trim()">{{ busy() ? 'Importing…' : 'Validate and import' }}</button>
           <button type="button" (click)="download()" [disabled]="!pack()">Download imported Pack</button>
           <button type="button" (click)="copy()" [disabled]="!pack()">Copy imported Pack</button></div>
       </form>
@@ -27,11 +27,11 @@
     </section>
     <section class="workspace-card"><h2 class="workspace-heading">On-demand Quiz &amp; Boss Fight</h2>
       <p>One generated item per request; answers are not multiple choice. Submit the exact result line returned by your evaluation. An active attempt is not replaced by a new click, and only server-scored attempt state is displayed as progress.</p>
-      <div class="actions"><button type="button" [disabled]="busy() || !!attempt()" (click)="generate('quiz')">Generate Quiz</button>
-        <button type="button" [disabled]="busy() || !!attempt()" (click)="generate('boss-fight')">Generate Boss Fight</button></div>
+      <div class="actions"><button type="button" [disabled]="busy() || attemptsLoading() || !sectionName() || !!attempt()" (click)="generate('quiz')">Generate Quiz</button>
+        <button type="button" [disabled]="busy() || attemptsLoading() || !sectionName() || !!attempt()" (click)="generate('boss-fight')">Generate Boss Fight</button></div>
       @if (attempt(); as current) {
         <p class="tag">{{ current.type }} / {{ current.state }}</p><pre class="pack-text">{{ current.currentItem }}</pre>
-        @if (current.state !== 'CLEARED') {
+        @if (current.state === 'ACTIVE') {
           <form class="stack" (ngSubmit)="submit()"><label>Exact result line
             <input name="result" [(ngModel)]="resultLine" maxlength="512" required [placeholder]="current.type === 'QUIZ' ? 'QUIZ_RESULT: score=N/5' : 'BOSS_RESULT: PASS'"></label>
             <button [disabled]="busy() || !resultLine.trim()">Submit result</button></form>
@@ -58,12 +58,12 @@
             <button [disabled]="busy() || !reflectionText.trim()">Submit Reflection</button></form>
         }
         @if (reflection(); as saved) { <p>CV bullet 1: {{ saved.bulletOne }}</p><p>CV bullet 2: {{ saved.bulletTwo }}</p> }
-      } @else if (!proofLoading()) {
+      } @else if (!proofLoading() && proofAvailable()) {
         <form class="stack" (ngSubmit)="checkProof()"><p>Check Proof requires Quiz ≥4/5, Boss PASS, Audio PASS and a public GitHub URL. The server checks these inputs; it does not retrieve Quiz/Boss evidence automatically.</p>
           <label>Quiz score /5 <input name="quizScore" type="number" min="4" max="5" required [(ngModel)]="quizScore"></label>
           <label><input name="bossPassed" type="checkbox" [(ngModel)]="bossPassed"> Boss PASS</label>
           <label>Public GitHub evidence URL <input name="github" type="url" maxlength="2048" required [(ngModel)]="githubProofUrl"></label>
-          <button [disabled]="busy() || !audio()?.passed || !bossPassed || quizScore < 4 || !githubProofUrl.trim()">Check Proof</button>
+          <button [disabled]="busy() || !audio()?.passed || !bossPassed || !validQuizScore() || !validGithubUrl()">Check Proof</button>
         </form>
       }
       <p>VERIFIED_AND_SYNCED means local outbox prepared, not remote Portfolio delivery.</p>

@@ -1,8 +1,9 @@
-import { Component, inject, OnInit, signal, viewChild, ElementRef, afterNextRender } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal, viewChild, ElementRef, afterNextRender } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { AotrApi } from '../../core/api/aotr-api';
 import { LayoutMode, ThemePreset, ThemeService } from '../../core/theme/theme.service';
-import { AiProviderType, ExecutionMode } from '../../shared/models/api.models';
+import { AiProviderType, ExecutionMode, PreferencesResponse } from '../../shared/models/api.models';
 import { failureMessage } from '../ui-state';
 
 @Component({
@@ -14,6 +15,7 @@ import { failureMessage } from '../ui-state';
 export class SysPrefsView implements OnInit {
   private readonly api = inject(AotrApi);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   readonly themes = inject(ThemeService);
 
   protected readonly layouts: { value: LayoutMode; label: string }[] = [
@@ -51,6 +53,8 @@ export class SysPrefsView implements OnInit {
   protected readonly keySaved = signal(false);
   protected readonly paused = signal(false);
   protected readonly busy = signal(false);
+  protected readonly loading = signal(true);
+  protected readonly loaded = signal(false);
   protected readonly status = signal('');
   protected readonly error = signal('');
   private readonly keyInput = viewChild<ElementRef<HTMLInputElement>>('keyInput');
@@ -63,18 +67,31 @@ export class SysPrefsView implements OnInit {
   }
 
   ngOnInit(): void {
-    this.api.preferences().subscribe({
+    this.api.preferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: prefs => {
-        this.paused.set(prefs.executionMode !== 'DIRECT_API');
-        this.keySaved.set(prefs.aiKeyConfigured ?? false);
-        if (prefs.aiProviderType) {
-          this.provider.set(prefs.aiProviderType);
-          if (this.providerInput()) this.providerInput()!.nativeElement.value = prefs.aiProviderType;
+        if (!this.validPreferences(prefs)) {
+          this.error.set('Preferences could not be loaded. Reload the page to try again.');
+        } else {
+          this.loaded.set(true);
+          this.paused.set(prefs.executionMode !== 'DIRECT_API');
+          this.keySaved.set(prefs.aiKeyConfigured ?? false);
+          if (prefs.aiProviderType) {
+            this.provider.set(prefs.aiProviderType);
+            if (this.providerInput()) this.providerInput()!.nativeElement.value = prefs.aiProviderType;
+          }
+          this.baseUrl.set(prefs.aiBaseUrl ?? '');
         }
-        this.baseUrl.set(prefs.aiBaseUrl ?? '');
+        this.loading.set(false);
       },
-      error: error => this.error.set(failureMessage(error)),
+      error: error => { this.error.set(failureMessage(error)); this.loading.set(false); },
     });
+  }
+
+  private validPreferences(prefs: PreferencesResponse | null): prefs is PreferencesResponse {
+    return !!prefs && (prefs.executionMode === 'DIRECT_API' || prefs.executionMode === 'EXTERNAL_CHATBOT_FREE') &&
+      typeof prefs.aiKeyConfigured === 'boolean' &&
+      (prefs.aiProviderType == null || this.providers.some(option => option.value === prefs.aiProviderType)) &&
+      (prefs.aiBaseUrl == null || typeof prefs.aiBaseUrl === 'string');
   }
 
   protected setLayout(event: Event): void {
@@ -90,26 +107,38 @@ export class SysPrefsView implements OnInit {
   }
 
   protected save(): void {
-    const key = this.apiKey().trim();
+    if (this.busy() || this.loading() || !this.loaded()) return;
+    const key = this.apiKey();
     const url = this.baseUrl().trim();
-    if (!key) {
+    if (!key.trim() && !this.keySaved()) {
       this.error.set('Enter an API key before saving. Existing keys are never displayed.');
       return;
     }
-    if (!url) {
-      this.error.set('Enter a base URL before saving.');
+    if (!this.validBaseUrl(url)) {
+      this.error.set('Enter a valid HTTP(S) base URL before saving.');
       return;
     }
-    this.updateConfig(key, url, this.paused() ? 'EXTERNAL_CHATBOT_FREE' : 'DIRECT_API', 'AI configuration saved. Connection has not been tested.');
+    if (!this.providers.some(option => option.value === this.provider())) {
+      this.error.set('Select a valid AI provider before saving.');
+      return;
+    }
+    this.updateConfig(key.trim() ? key : undefined, url, this.paused() ? 'EXTERNAL_CHATBOT_FREE' : 'DIRECT_API', 'AI configuration saved. Connection has not been tested.', true);
+  }
+
+  private validBaseUrl(value: string): boolean {
+    try {
+      const url = new URL(value);
+      return (url.protocol === 'https:' || url.protocol === 'http:') && !!url.hostname && !url.username && !url.password;
+    } catch { return false; }
   }
 
   protected togglePaused(): void {
-    if (!this.keySaved()) return;
+    if (this.busy() || this.loading() || !this.loaded() || !this.keySaved()) return;
     const next = !this.paused();
     this.busy.set(true);
     this.error.set('');
     this.status.set('');
-    this.api.updatePreferences({ executionMode: next ? 'EXTERNAL_CHATBOT_FREE' : 'DIRECT_API' }).subscribe({
+    this.api.updatePreferences({ executionMode: next ? 'EXTERNAL_CHATBOT_FREE' : 'DIRECT_API' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.paused.set(next);
         this.busy.set(false);
@@ -120,19 +149,19 @@ export class SysPrefsView implements OnInit {
   }
 
   protected deleteKey(): void {
-    if (!this.keySaved() || !window.confirm('Permanently delete your saved API key?')) return;
-    this.updateConfig(null, this.baseUrl().trim() || null, 'EXTERNAL_CHATBOT_FREE', 'API key deleted. AI requests are paused.');
+    if (this.busy() || this.loading() || !this.loaded() || !this.keySaved() || !window.confirm('Permanently delete your saved API key?')) return;
+    this.updateConfig(null, this.baseUrl().trim() || null, 'EXTERNAL_CHATBOT_FREE', 'API key deleted. AI requests are paused.', false);
   }
 
-  private updateConfig(key: string | null, url: string | null, mode: ExecutionMode, message: string): void {
+  private updateConfig(key: string | null | undefined, url: string | null, mode: ExecutionMode, message: string, keyConfigured: boolean): void {
     this.busy.set(true);
     this.error.set('');
     this.status.set('');
-    this.api.updateAiConfig({ apiKey: key, baseUrl: url, providerType: this.provider(), executionMode: mode }).subscribe({
+    this.api.updateAiConfig({ ...(key !== undefined ? { apiKey: key } : {}), baseUrl: url, providerType: this.provider(), executionMode: mode }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.apiKey.set('');
         if (this.keyInput()) this.keyInput()!.nativeElement.value = '';
-        this.keySaved.set(key !== null);
+        this.keySaved.set(keyConfigured);
         this.paused.set(mode !== 'DIRECT_API');
         this.status.set(message);
         this.busy.set(false);

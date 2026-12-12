@@ -14,7 +14,7 @@
       @for (certificate of certificates(); track certificate.id) {
         <li><span class="success">{{ certificate.state }}</span> · {{ certificate.title }} · {{ certificate.issuer }} · {{ certificate.issuedOn }}
           @if (certificate.scope) { <p>Scope: {{ certificate.scope }}</p> }
-          @if (certificate.evidenceUrl) { <a [href]="certificate.evidenceUrl" target="_blank" rel="noopener noreferrer">View evidence</a> }
+          @if (evidenceUrl(certificate.evidenceUrl); as url) { <a [href]="url" target="_blank" rel="noopener noreferrer">View evidence</a> }
         </li>
       }
     </ul>

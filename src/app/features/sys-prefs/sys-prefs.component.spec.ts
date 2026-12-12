@@ -101,4 +101,92 @@ describe('System Preferences', () => {
     pending.next(); pending.complete(); fixture.detectChanges();
     expect(button.getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('blocks edits and mutations until the saved configuration loads', () => {
+    const pending = new Subject<PreferencesResponse>();
+    api.preferences.and.returnValue(pending.asObservable());
+    const fixture = TestBed.createComponent(SysPrefsView); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect((root.querySelector('#ai-provider') as HTMLSelectElement).disabled).toBeTrue();
+    expect((root.querySelector('#api-key') as HTMLInputElement).disabled).toBeTrue();
+    expect((root.querySelectorAll('section button')[1] as HTMLButtonElement).disabled).toBeTrue();
+    pending.next(prefs); pending.complete(); fixture.detectChanges();
+    expect((root.querySelector('#ai-provider') as HTMLSelectElement).value).toBe('ANTHROPIC');
+    expect((root.querySelector('#api-key') as HTMLInputElement).disabled).toBeFalse();
+  });
+
+  it('saves provider and URL changes without replacing an already saved key', () => {
+    const fixture = TestBed.createComponent(SysPrefsView); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const provider = root.querySelector('#ai-provider') as HTMLSelectElement;
+    provider.value = 'GEMINI'; provider.dispatchEvent(new Event('change'));
+    const url = root.querySelector('#base-url') as HTMLInputElement;
+    url.value = ' https://example.net/v1 '; url.dispatchEvent(new Event('input'));
+    (root.querySelectorAll('section button')[1] as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(api.updateAiConfig).toHaveBeenCalledWith({ baseUrl: 'https://example.net/v1', providerType: 'GEMINI', executionMode: 'DIRECT_API' });
+    expect((root.querySelectorAll('section button')[2] as HTMLButtonElement).disabled).toBeFalse();
+    expect(root.textContent).toContain('A key is saved.');
+  });
+
+  it('rejects invalid URL schemes, credentials and empty new keys', () => {
+    api.preferences.and.returnValue(of({ ...prefs, aiKeyConfigured: false }));
+    const fixture = TestBed.createComponent(SysPrefsView); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const save = root.querySelectorAll('section button')[1] as HTMLButtonElement;
+    save.click(); fixture.detectChanges();
+    expect(api.updateAiConfig).not.toHaveBeenCalled();
+    const key = root.querySelector('#api-key') as HTMLInputElement;
+    key.value = 'secret'; key.dispatchEvent(new Event('input'));
+    const url = root.querySelector('#base-url') as HTMLInputElement;
+    for (const value of ['javascript:alert(1)', 'https://user:pass@example.org/v1', 'not-a-url']) {
+      url.value = value; url.dispatchEvent(new Event('input')); save.click(); fixture.detectChanges();
+      expect(api.updateAiConfig).not.toHaveBeenCalled();
+    }
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('valid HTTP(S) base URL');
+  });
+
+  it('blocks duplicate mutations and retains the key draft until save succeeds', () => {
+    const pending = new Subject<void>();
+    api.updateAiConfig.and.returnValue(pending.asObservable());
+    const fixture = TestBed.createComponent(SysPrefsView); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const key = root.querySelector('#api-key') as HTMLInputElement;
+    key.value = 'secret'; key.dispatchEvent(new Event('input'));
+    const save = root.querySelectorAll('section button')[1] as HTMLButtonElement;
+    save.click(); fixture.detectChanges();
+    expect(save.disabled).toBeTrue();
+    expect(key.value).toBe('secret');
+    (root.querySelectorAll('section button')[2] as HTMLButtonElement).click();
+    expect(api.updateAiConfig).toHaveBeenCalledTimes(1);
+    expect(api.updatePreferences).not.toHaveBeenCalled();
+    pending.next(); pending.complete(); fixture.detectChanges();
+    expect(key.value).toBe('');
+  });
+
+  it('does not treat missing or malformed preferences as an empty saved configuration', () => {
+    api.preferences.and.returnValue(of(null as unknown as PreferencesResponse));
+    const fixture = TestBed.createComponent(SysPrefsView); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not be loaded');
+    expect((root.querySelectorAll('section button')[1] as HTMLButtonElement).disabled).toBeTrue();
+    expect(api.updateAiConfig).not.toHaveBeenCalled();
+  });
+
+  it('cancels pending configuration reads and writes on destruction', () => {
+    const pendingRead = new Subject<PreferencesResponse>();
+    api.preferences.and.returnValue(pendingRead.asObservable());
+    const reading = TestBed.createComponent(SysPrefsView); reading.detectChanges();
+    expect(pendingRead.observed).toBeTrue();
+    reading.destroy();
+    expect(pendingRead.observed).toBeFalse();
+
+    api.preferences.and.returnValue(of(prefs));
+    const pendingWrite = new Subject<void>();
+    api.updateAiConfig.and.returnValue(pendingWrite.asObservable());
+    const writing = TestBed.createComponent(SysPrefsView); writing.detectChanges();
+    (writing.nativeElement.querySelectorAll('section button')[1] as HTMLButtonElement).click();
+    expect(pendingWrite.observed).toBeTrue();
+    writing.destroy();
+    expect(pendingWrite.observed).toBeFalse();
+  });
 });

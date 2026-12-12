@@ -42,6 +42,13 @@ describe('Workspace routes', () => {
     expect(harness.routeNativeElement?.querySelector('a[href="/dashboard"]')).not.toBeNull();
   });
 
+  it('protects the wildcard with the same guards as workspace routes', () => {
+    const shell = routes.find(route => route.component?.name === 'TerminalShell');
+    const dashboard = shell?.children?.find(route => route.path === 'dashboard');
+    const fallback = shell?.children?.find(route => route.path === '**');
+    expect(fallback?.canActivate).toEqual(dashboard?.canActivate);
+  });
+
   it('opens The Forge from the primary navigation', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/builder');
@@ -74,7 +81,7 @@ describe('Workspace routes', () => {
 
   it('routes Path and Subject details to the dedicated views', async () => {
     const harness = await RouterTestingHarness.create();
-    for (const [url, title] of [['/subjects/AI', 'AI subjects'], ['/subjects/AI/preview-ml', 'Machine Learning sections']]) {
+    for (const [url, title] of [['/subjects/AI', 'AI subjects'], ['/subjects/AI/preview-ml', 'Subject sections']]) {
       await harness.navigateByUrl(url);
       expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(title);
     }

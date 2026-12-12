@@ -1,5 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { switchMap } from 'rxjs';
+import { ApiFailure } from '../../core/api/api-error';
 import { AotrApi } from '../../core/api/aotr-api';
 import {
   BuilderSectionRequest, BuilderSubjectRequest, PathRequest, VerificationCapability,
@@ -16,6 +19,7 @@ type DraftKind = 'path' | 'subject' | 'section';
 })
 export class BuilderView {
   private readonly api = inject(AotrApi);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly allCapabilities: VerificationCapability[] = [
     'SOURCE_PACK', 'LAB', 'QUIZ', 'BOSS_FIGHT', 'AUDIO_TRANSCRIPT', 'GITHUB_PROOF',
@@ -51,7 +55,21 @@ export class BuilderView {
   protected readonly loadingAction = signal('');
 
   protected validUrl(value: string): boolean {
-    try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
+    try {
+      const url = new URL(value);
+      return ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password;
+    } catch { return false; }
+  }
+
+  protected pathValid(): boolean { return !!this.path.code.trim() && !!this.path.displayName.trim(); }
+  protected subjectValid(): boolean {
+    return !!this.subjectPathCode.trim() && !!this.subject.name.trim() &&
+      this.subjectNumbersValid() && this.skillsValid();
+  }
+  protected sectionValid(): boolean {
+    return !!this.sectionSubjectId.trim() && !!this.section.sectionName.trim() &&
+      !!this.section.skillKey.trim() && !!this.section.skillName.trim() &&
+      this.sectionNumbersValid() && this.urlsValid();
   }
 
   protected capabilitySelected(target: 'path' | 'subject' | 'section', capability: VerificationCapability): boolean {
@@ -72,7 +90,7 @@ export class BuilderView {
 
   protected addSkill(): void { this.subject.skills.push({ name: '', tier: 'BASIC', description: '' }); }
   protected removeSkill(index: number): void { this.subject.skills.splice(index, 1); }
-  protected skillsValid(): boolean { return this.subject.skills.every(skill => !!skill.name.trim()); }
+  protected skillsValid(): boolean { return this.subject.skills.every(skill => typeof skill.name === 'string' && !!skill.name.trim()); }
   protected subjectNumbersValid(): boolean {
     return Number.isFinite(this.subject.weight) && this.subject.weight >= 1 &&
       Number.isInteger(this.subject.orderIndex) && this.subject.orderIndex >= 0 &&
@@ -89,28 +107,51 @@ export class BuilderView {
   }
 
   protected savePath(): void {
-    if (!this.path.code.trim() || !this.path.displayName.trim()) return;
-    this.error.set('Path records cannot be saved yet: the backend has no Path creation endpoint. No record was created.');
-    this.status.set('');
+    if (this.loadingAction() || !this.pathValid()) return;
+    this.error.set(''); this.status.set(''); this.loadingAction.set('path');
+    // TODO: Connect to backend API when the documented structured Path import endpoint is deployed.
+    this.api.importPath({
+      ...this.path,
+      code: this.path.code.trim(),
+      displayName: this.path.displayName.trim(),
+      description: this.path.description.trim(),
+      relatedCertificates: this.lines(this.pathCertificates),
+      capabilities: [...(this.path.capabilities ?? [])],
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.status.set('Path record saved.'),
+      error: error => { this.error.set(failureMessage(error)); this.loadingAction.set(''); },
+      complete: () => this.loadingAction.set(''),
+    });
   }
 
   protected saveSubject(): void {
-    if (this.loadingAction() || !this.subjectPathCode.trim() || !this.subject.name.trim() ||
-      !this.subjectNumbersValid() || !this.skillsValid()) return;
+    if (this.loadingAction() || !this.subjectValid()) return;
     this.error.set(''); this.status.set(''); this.loadingAction.set('subject');
-    this.api.createSubject(this.subjectPathCode.trim(), this.subjectPayload()).subscribe({
-      next: () => this.status.set('Subject record saved. Expanded metadata and capabilities are not persisted by the current backend.'),
+    const pathCode = this.subjectPathCode.trim();
+    const payload = this.subjectPayload();
+    // TODO: Connect to backend API when the documented structured Subject import endpoint is deployed.
+    this.api.paths().pipe(
+      switchMap(paths => {
+        if (!Array.isArray(paths)) throw new ApiFailure('server', 'Path lookup returned an invalid response.', 0, null, null);
+        const path = paths.find(item => item?.code === pathCode);
+        if (!path?.id) throw new ApiFailure('missing', `Path "${pathCode}" was not found. No record was created.`, 404, null, null);
+        return this.api.importSubjects(path.id, [payload]);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: () => this.status.set('Subject record saved.'),
       error: error => { this.error.set(failureMessage(error)); this.loadingAction.set(''); },
       complete: () => this.loadingAction.set(''),
     });
   }
 
   protected saveSection(): void {
-    if (this.loadingAction() || !this.sectionSubjectId.trim() || !this.section.skillKey.trim() ||
-      !this.section.skillName.trim() || !this.sectionNumbersValid() || !this.urlsValid()) return;
+    if (this.loadingAction() || !this.sectionValid()) return;
     this.error.set(''); this.status.set(''); this.loadingAction.set('section');
-    this.api.createSection(this.sectionSubjectId.trim(), this.sectionPayload()).subscribe({
-      next: () => this.status.set('Section record saved. Expanded metadata and capabilities are not persisted by the current backend.'),
+    // TODO: Connect to backend API when the documented structured Section import endpoint is deployed.
+    this.api.importSections(this.sectionSubjectId.trim(), [this.sectionPayload()])
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.status.set('Section record saved.'),
       error: error => { this.error.set(failureMessage(error)); this.loadingAction.set(''); },
       complete: () => this.loadingAction.set(''),
     });

@@ -2,14 +2,14 @@
       <h1>Live telemetry ambush · System navigation locked</h1>
       <p class="workspace-copy">Complete the encounter to restore navigation.</p>
       <p class="workspace-copy workspace-copy--secondary">Copy the prompt pack, paste the full chatbot history and encounter result, then submit.</p>
-      @if (encounter(); as target) {
+      @if (currentEncounter(); as target) {
         <p class="target">TARGET: {{ target.skillName }}</p>
         <p class="timer">{{ minutes() }}:{{ seconds() }}</p>
-        <p>[ {{ attemptsLeft() }} / 2 ATTEMPTS ]</p>
-        <button type="button" (click)="copyPrompt()">[ 📋 COPY AMBUSH PROMPT PACK (24i) ]</button>
-        <textarea [(ngModel)]="chatLog" rows="12" placeholder="Paste the complete chatbot history and ENCOUNTER RESULT:"></textarea>
-        <button type="button" [disabled]="busy() || !chatLog.trim()" (click)="submit()">[ 📥 PASTE CHAT HISTORY &amp; ENCOUNTER RESULT ]</button>
-      } @else { <p>Loading live telemetry…</p> }
+        <p>[ {{ attemptsLeft() ?? '--' }} ATTEMPTS LEFT ]</p>
+        <button type="button" [disabled]="copying() || busy()" (click)="copyPrompt()">[ 📋 COPY AMBUSH PROMPT PACK (24i) ]</button>
+        <textarea [(ngModel)]="chatLog" [disabled]="busy() || attemptsLeft() === 0" rows="12" placeholder="Paste the complete chatbot history and ENCOUNTER RESULT:"></textarea>
+        <button type="button" [disabled]="busy() || attemptsLeft() === 0 || !chatLog.trim()" (click)="submit()">[ 📥 PASTE CHAT HISTORY &amp; ENCOUNTER RESULT ]</button>
+      } @else { <p>{{ loading() ? 'Loading live telemetry…' : error() ? 'Live telemetry unavailable. Refresh the page to retry.' : 'No active encounter. Returning to dashboard…' }}</p> }
       @if (message()) { <p role="status">{{ message() }}</p> }
       @if (error()) { <p role="alert">{{ error() }}</p> }
     </main>

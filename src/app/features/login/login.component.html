@@ -94,7 +94,7 @@
               #cliInput
               [type]="isPasswordInput() ? 'password' : 'text'"
               [(ngModel)]="currentCommand"
-              [disabled]="busy()"
+              [disabled]="booting() || busy()"
               (keydown)="onInputKeyDown($event)"
               (keydown.enter)="onEnter()"
               autocomplete="off"

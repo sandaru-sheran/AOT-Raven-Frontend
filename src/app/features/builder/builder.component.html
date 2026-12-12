@@ -9,6 +9,7 @@
 
 <section class="workspace-card">
   <h2 class="workspace-heading workspace-heading--section"><button type="button" class="rv-hd title" (click)="togglePanel('path')" [attr.aria-expanded]="panelOpen('path')" aria-controls="forge-path-content"><span class="rv-chev" [class.open]="panelOpen('path')" aria-hidden="true">›</span>Add Path</button></h2>
+  <p class="workspace-copy workspace-copy--secondary">Initialize a new learning vector and define foundational metadata.</p>
   @if (panelOpen('path')) {
   <div id="forge-path-content">
   <form class="stack" (ngSubmit)="savePath()">
@@ -24,7 +25,7 @@
         }
       </div>
     </fieldset>
-    <button class="rv-btn col-span-full" [disabled]="!path.code.trim() || !path.displayName.trim()">[ SAVE RECORD ]</button>
+    <button class="rv-btn col-span-full" [disabled]="!!loadingAction() || !pathValid()">[ SAVE RECORD ]</button>
   </form>
   </div>
   }
@@ -32,6 +33,7 @@
 
 <section class="workspace-card">
   <h2 class="workspace-heading workspace-heading--section"><button type="button" class="rv-hd title" (click)="togglePanel('subject')" [attr.aria-expanded]="panelOpen('subject')" aria-controls="forge-subject-content"><span class="rv-chev" [class.open]="panelOpen('subject')" aria-hidden="true">›</span>Add Subject</button></h2>
+  <p class="workspace-copy workspace-copy--secondary">Configure core subject modules within an active learning path.</p>
   @if (panelOpen('subject')) {
   <div id="forge-subject-content">
   <form class="stack" (ngSubmit)="saveSubject()">
@@ -60,7 +62,7 @@
     <label class="col-span-full">Boss fight prompt <textarea name="bossFightPrompt" [(ngModel)]="subject.bossFightPrompt"></textarea></label>
     <label class="col-span-full">Lore <textarea name="lore" [(ngModel)]="subject.lore"></textarea></label>
     <label class="col-span-full">Related certificates (one per line) <textarea name="subjectCertificates" [(ngModel)]="subjectCertificates"></textarea></label>
-    <button class="rv-btn col-span-full" [disabled]="!!loadingAction() || !subjectPathCode.trim() || !subject.name.trim() || !subjectNumbersValid() || !skillsValid()">[ SAVE RECORD ]</button>
+    <button class="rv-btn col-span-full" [disabled]="!!loadingAction() || !subjectValid()">[ SAVE RECORD ]</button>
   </form>
   </div>
   }
@@ -68,11 +70,12 @@
 
 <section class="workspace-card">
   <h2 class="workspace-heading workspace-heading--section"><button type="button" class="rv-hd title" (click)="togglePanel('section')" [attr.aria-expanded]="panelOpen('section')" aria-controls="forge-section-content"><span class="rv-chev" [class.open]="panelOpen('section')" aria-hidden="true">›</span>Add Section</button></h2>
+  <p class="workspace-copy workspace-copy--secondary">Deploy specific video segments and external curriculum resources.</p>
   @if (panelOpen('section')) {
   <div id="forge-section-content">
   <form class="stack" (ngSubmit)="saveSection()">
     <label class="col-span-1">Parent Subject ID <input name="sectionSubjectId" [(ngModel)]="sectionSubjectId" required></label>
-    <label class="col-span-2">Section name <input name="sectionName" [(ngModel)]="section.sectionName" maxlength="200"></label>
+    <label class="col-span-2">Section name <input name="sectionName" [(ngModel)]="section.sectionName" required maxlength="200"></label>
     <label class="col-span-2">Skill key <input name="skillKey" [(ngModel)]="section.skillKey" required maxlength="160"></label>
     <label class="col-span-2">Skill name <input name="skillName" [(ngModel)]="section.skillName" required maxlength="200"></label>
     <label class="col-span-1">Section order <input name="sectionOrder" type="number" min="1" required [(ngModel)]="section.sectionOrder"></label>
@@ -84,7 +87,7 @@
     </fieldset>
     <fieldset class="col-span-full"><legend>Proof requirements</legend><div class="actions"><label><input type="checkbox" name="labRequired" [(ngModel)]="section.labRequired"> LAB required</label><label><input type="checkbox" name="githubProofRequired" [(ngModel)]="section.githubProofRequired"> GITHUB_PROOF required</label></div></fieldset>
     @if (!urlsValid()) { <p role="alert" class="error col-span-full">Each resource must be an HTTP or HTTPS URL.</p> }
-    <button class="rv-btn col-span-full" [disabled]="!!loadingAction() || !sectionSubjectId.trim() || !section.skillKey.trim() || !section.skillName.trim() || !sectionNumbersValid() || !urlsValid()">[ SAVE RECORD ]</button>
+    <button class="rv-btn col-span-full" [disabled]="!!loadingAction() || !sectionValid()">[ SAVE RECORD ]</button>
   </form>
   </div>
   }

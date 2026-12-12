@@ -13,16 +13,38 @@
     <div class="loadout-overview-grid">
       <section class="rv-card" aria-label="Eligible career roles">
         <h2>Eligible career roles</h2>
-        <p class="rv-text">Role eligibility is not available yet. Verified skills alone do not confirm job readiness.</p>
+        <p class="rv-text">{{ generatedRoles() ?? 'Role eligibility is not available yet. Verified skills alone do not confirm job readiness.' }}</p>
+        <div class="actions"><button type="button" class="text-cyber-green" [disabled]="rolesBusy()" (click)="generateRoles()">[ {{ rolesBusy() ? 'Generating Roles...' : 'Generate Roles' }} ]</button></div>
+        @if (rolesError()) { <p role="alert" class="error">{{ rolesError() }}</p> }
+        <div class="actions"><button type="button" class="text-cyber-green" (click)="copyPrompt('roles')">[ {{ rolesCopied() ? 'Prompt Copied!' : 'Copy Prompt' }} ]</button></div>
+        <label class="rv-field" for="loadout-roles-response">AI roles response
+          <input id="loadout-roles-response" type="text" autocomplete="off" class="w-full bg-transparent border-0 border-b border-solid border-green-900 rounded-none focus:outline-none focus:ring-0" placeholder="> Paste AI response here..." [value]="rolesResponse()" (input)="rolesResponse.set($any($event.target).value)" />
+        </label>
+        <div class="actions"><button type="button" class="rv-btn" [disabled]="!rolesResponse().trim()" (click)="submitRoles()">Submit →</button></div>
+        @if (rolesSaved()) { <p role="status" class="success">&gt; DATA RECEIVED (LOCAL ONLY)</p> }
       </section>
       <section class="rv-card" aria-label="Minimum possible salary">
         <h2>Minimum possible salary</h2>
+        <label class="rv-field" for="loadout-currency">AI estimate currency
+          <select id="loadout-currency" [value]="currency()" (change)="selectCurrency($event)">
+            @for (option of currencies; track option) { <option [value]="option">{{ option }}</option> }
+          </select>
+        </label>
+        @if (generatedSalary() !== null) { <p class="loadout-salary">{{ generatedCurrency() }} {{ generatedSalary() }} (AI estimate)</p> }
         @if (salary()) {
           <p class="loadout-salary">{{ salary() }}</p>
           <p class="rv-lbl">Latest source-backed job check · {{ jobCheck()?.postingCount }} posting(s). No currency conversion or role-specific salary is available.</p>
         } @else {
           <p class="rv-text">Not available — no source-backed salary check yet.</p>
         }
+        <div class="actions"><button type="button" class="text-cyber-green" [disabled]="salaryBusy()" (click)="generateSalary()">[ {{ salaryBusy() ? 'Generating Salary...' : 'Generate Salary' }} ]</button></div>
+        @if (salaryError()) { <p role="alert" class="error">{{ salaryError() }}</p> }
+        <div class="actions"><button type="button" class="text-cyber-green" (click)="copyPrompt('salary')">[ {{ salaryCopied() ? 'Prompt Copied!' : 'Copy Prompt' }} ]</button></div>
+        <label class="rv-field" for="loadout-salary-response">AI salary response
+          <input id="loadout-salary-response" type="text" autocomplete="off" class="w-full bg-transparent border-0 border-b border-solid border-green-900 rounded-none focus:outline-none focus:ring-0" placeholder="> Paste AI response here..." [value]="salaryResponse()" (input)="salaryResponse.set($any($event.target).value)" />
+        </label>
+        <div class="actions"><button type="button" class="rv-btn" [disabled]="!salaryResponse().trim()" (click)="submitSalary()">Submit →</button></div>
+        @if (salarySaved()) { <p role="status" class="success">&gt; DATA RECEIVED (LOCAL ONLY)</p> }
       </section>
     </div>
 

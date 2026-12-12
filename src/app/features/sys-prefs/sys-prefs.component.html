@@ -30,34 +30,34 @@
     <h2 id="ai-config-heading">AI Configuration</h2>
     <div class="prefs-fields">
       <label class="rv-field" for="ai-provider">AI Provider
-        <select #providerInput id="ai-provider" [value]="provider()" (change)="provider.set($any($event.target).value)">
+        <select #providerInput id="ai-provider" [value]="provider()" [disabled]="loading() || busy() || !loaded()" (change)="provider.set($any($event.target).value)">
           @for (option of providers; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
         </select>
       </label>
       <label class="rv-field" for="base-url">Base URL
-        <input id="base-url" type="url" autocomplete="url" placeholder="https://api.example.com/v1" [value]="baseUrl()" (input)="baseUrl.set($any($event.target).value)" />
+        <input id="base-url" type="url" autocomplete="url" placeholder="https://api.example.com/v1" [value]="baseUrl()" [disabled]="loading() || busy() || !loaded()" (input)="baseUrl.set($any($event.target).value)" />
       </label>
       <label class="rv-field" for="ai-model">AI Model
-        <input id="ai-model" type="text" autocomplete="off" placeholder="Model name" [value]="model()" (input)="model.set($any($event.target).value)" aria-describedby="model-note" />
+        <input id="ai-model" type="text" autocomplete="off" placeholder="Model name" [value]="model()" [disabled]="loading() || busy() || !loaded()" (input)="model.set($any($event.target).value)" aria-describedby="model-note" />
         <span id="model-note" class="prefs-hint">Model selection is not yet supported by the server and will not be saved.</span>
       </label>
       <label class="rv-field" for="api-key">API Key
-        <input #keyInput id="api-key" type="password" autocomplete="new-password" placeholder="Enter a new API key" [value]="apiKey()" (input)="apiKey.set($any($event.target).value)" aria-describedby="key-note" />
+        <input #keyInput id="api-key" type="password" autocomplete="new-password" placeholder="Enter a new API key" [value]="apiKey()" [disabled]="loading() || busy() || !loaded()" (input)="apiKey.set($any($event.target).value)" aria-describedby="key-note" />
         <span id="key-note" class="prefs-hint">{{ keySaved() ? 'A key is saved. Enter a new key to replace it.' : 'No saved key is available.' }} Saved keys are never displayed.</span>
       </label>
     </div>
-    <button class="rv-btn" type="button" [disabled]="busy()" (click)="save()">Save Configuration</button>
+    <button class="rv-btn" type="button" [disabled]="busy() || loading() || !loaded()" (click)="save()">Save Configuration</button>
   </section>
 
   <section class="rv-card" aria-labelledby="ai-management-heading">
     <h2 id="ai-management-heading">AI Management</h2>
     <div class="prefs-management-row">
       <div><h3>Disable API Key</h3><p class="rv-text">Pause AI requests without deleting your saved key.</p></div>
-      <button class="rv-btn" type="button" [disabled]="busy() || !keySaved()" [attr.aria-pressed]="paused()" (click)="togglePaused()">{{ paused() ? 'Enable AI Requests' : 'Disable API Key' }}</button>
+      <button class="rv-btn" type="button" [disabled]="busy() || loading() || !loaded() || !keySaved()" [attr.aria-pressed]="paused()" (click)="togglePaused()">{{ paused() ? 'Enable AI Requests' : 'Disable API Key' }}</button>
     </div>
     <div class="prefs-management-row">
       <div><h3>Delete API Key</h3><p class="rv-text">Permanently remove the stored key and pause AI requests.</p></div>
-      <button class="rv-btn prefs-danger" type="button" [disabled]="busy() || !keySaved()" (click)="deleteKey()">Delete API Key</button>
+      <button class="rv-btn prefs-danger" type="button" [disabled]="busy() || loading() || !loaded() || !keySaved()" (click)="deleteKey()">Delete API Key</button>
     </div>
   </section>
 </div>

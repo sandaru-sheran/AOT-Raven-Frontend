@@ -145,6 +145,7 @@ export interface CertificateResponse {
 }
 export interface EncounterResponse {
   id: Uuid; sectionId: Uuid; skillName: string; dueAt: IsoInstant; state: string;
+  deadlineAt?: IsoInstant | null; attemptsLeft?: number;
 }
 export interface JobCheckResponse {
   id: Uuid; status: string; checkedAt: IsoInstant; manualOverride: boolean;

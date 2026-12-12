@@ -4,12 +4,10 @@ import { forkJoin, Subscription } from 'rxjs';
 import { AotrApi } from '../../core/api/aotr-api';
 import { PathResponse, SectionResponse, SubjectResponse } from '../../shared/models/api.models';
 import { LearningCards } from '../../shared/learning-cards/learning-cards.component';
-import { previewPaths } from '../../shared/learning-cards/learning-mock-data';
 import { CareerSkillResponse } from '../../shared/models/api.models';
 import { failureMessage } from '../ui-state';
 import { LearningPath } from '../../shared/models/models';
 import { toLearningPath } from '../../shared/learning-cards/learning-model-adapter';
-import { mockLearningPaths } from '../../shared/learning-cards/learning-mock-data';
 
 @Component({
   selector: 'app-subject-library',
@@ -28,25 +26,14 @@ export class SubjectLibraryView implements OnInit, OnDestroy {
   protected readonly paths = signal<PathResponse[]>([]);
   protected readonly subjects = signal<SubjectResponse[]>([]);
   protected readonly pathSections = signal<SectionResponse[]>([]);
-  // Visual curriculum preview; real verification and clearance remain server-owned.
-  protected readonly mockPaths: LearningPath[] = mockLearningPaths;
+  protected readonly sectionError = signal('');
   protected displayPaths(): PathResponse[] {
-    return this.paths().length ? this.paths() : this.subjects().length ? [] : previewPaths;
+    return this.paths();
   }
   protected learningPaths(): LearningPath[] {
-    return this.displayPaths().map(path => {
-      const actual = toLearningPath(path, this.subjects(), this.pathSections(), this.verifiedSkills());
-      const preview = this.mockPaths.find(item => item.name.toLowerCase() === path.code.toLowerCase());
-      const missingCurriculum = (!this.subjects().length && !this.paths().length) || actual.subjects.some(subject =>
-        subject.name.toLowerCase() === path.code.toLowerCase());
-      return preview && missingCurriculum && !actual.subjects.some(subject => subject.sections.length && subject.skillIds.length)
-        ? { ...preview, id: path.id, name: path.displayName, description: path.description || preview.description,
-            subjects: preview.subjects.map(subject => ({ ...subject,
-              id: actual.subjects.find(item => item.name.toLowerCase() === subject.name.toLowerCase())?.id
-                ?? (actual.subjects.length === 1 && preview.subjects.length > 1 && subject === preview.subjects[0]
-                  ? actual.subjects[0].id : subject.id) })) }
-        : actual;
-    });
+    return this.paths().map(path =>
+      toLearningPath(path, this.subjects(), this.pathSections(), this.verifiedSkills())
+    );
   }
 
   ngOnInit(): void { this.load(); }
@@ -58,7 +45,17 @@ export class SubjectLibraryView implements OnInit, OnDestroy {
     this.skillRequest?.unsubscribe();
     this.pathSectionRequest?.unsubscribe();
     this.pathSections.set([]);
-    this.loading.set(true); this.error.set('');
+    this.sectionError.set('');
+    this.loading.set(true);
+    this.error.set('');
+    let sectionsPending = 0;
+    let sectionsDone = 0;
+    const onSectionsComplete = () => {
+      sectionsDone++;
+      if (sectionsDone === sectionsPending) {
+        this.loading.set(false);
+      }
+    };
     this.skillRequest = this.api.verifiedSkills().subscribe({
       next: values => this.verifiedSkills.set(values.filter(value => value.verified && !value.lockedBaseline)),
       error: () => this.verifiedSkills.set([]),
@@ -69,14 +66,28 @@ export class SubjectLibraryView implements OnInit, OnDestroy {
         this.subjects.set(subjects);
         const loadedSubjects = this.subjects();
         if (paths.length && loadedSubjects.length) {
-          this.pathSectionRequest = forkJoin(loadedSubjects.map(subject => this.api.sections(subject.id))).subscribe({
-            next: groups => this.pathSections.set(groups.flat()),
-            error: () => this.pathSections.set([]),
+          sectionsPending = loadedSubjects.length;
+          const allSections: SectionResponse[] = [];
+          const sectionRequests = new Subscription();
+          this.pathSectionRequest = sectionRequests;
+          loadedSubjects.forEach(subject => {
+            sectionRequests.add(this.api.sections(subject.id).subscribe({
+              next: sections => {
+                allSections.push(...sections);
+                this.pathSections.set([...allSections]);
+                onSectionsComplete();
+              },
+              error: () => {
+                this.sectionError.set(`Failed to load sections for ${subject.name || subject.id}`);
+                onSectionsComplete();
+              },
+            }));
           });
+        } else {
+          this.loading.set(false);
         }
       },
       error: error => { this.error.set(failureMessage(error)); this.loading.set(false); },
-      complete: () => this.loading.set(false),
     });
   }
   protected outside(): SubjectResponse[] { return this.subjects().filter(subject => subject.pathPlacement === 'OUTSIDE'); }

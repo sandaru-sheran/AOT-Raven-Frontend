@@ -2,22 +2,20 @@ import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, Subscription } from 'rxjs';
 import { AotrApi } from '../../core/api/aotr-api';
-import { PathResponse, SectionResponse, SubjectResponse } from '../../shared/models/api.models';
+import { SectionResponse, SubjectResponse } from '../../shared/models/api.models';
 import { SectionCards } from '../../shared/learning-cards/learning-cards.component';
 import { SubjectVerificationView } from './subject-verification.component';
 import { OperationView } from '../operation/operation.component';
-import { previewPaths, previewSubjects } from '../../shared/learning-cards/learning-mock-data';
 import { failureMessage } from '../ui-state';
 import { Section } from '../../shared/models/models';
 import { toLearningPath } from '../../shared/learning-cards/learning-model-adapter';
-import { mockSections } from '../../shared/learning-cards/learning-mock-data';
 
 @Component({
   selector: 'app-sections-view', standalone: true, imports: [RouterLink, SectionCards, SubjectVerificationView, OperationView],
   template: `
     <div class="rv-page">
       <header class="rv-page-head rv-page-head--card">
-        <a class="rv-back" [routerLink]="['/subjects', code]">Back to subjects</a>
+        <a class="rv-back" [routerLink]="['/subjects', code()]">Back to subjects</a>
         <h1>{{ subject()?.name || 'Subject' }} sections</h1>
         <p class="rv-text">Follow this subject's sections and review the evidence needed to progress.</p>
         <p class="workspace-copy workspace-copy--secondary">Select a section to continue learning, then complete the available verification steps.</p>
@@ -27,9 +25,9 @@ import { mockSections } from '../../shared/learning-cards/learning-mock-data';
       @if (!loading() && !error()) {
         @if (!subject()) { <p role="alert">Subject not found.</p> }
         @if (subject()) {
-           <app-section-cards [sections]="sections()" [learning]="learningSections()" [subject]="subject()" [pathCode]="code" />
+           <app-section-cards [sections]="sections()" [learning]="learningSections()" [subject]="subject()" [pathCode]="code()" />
           @if (!learningSections().length) { <p>No sections available yet.</p> }
-          @if (!preview() && sections().length) {
+          @if (sections().length) {
             <app-subject-verification [subject]="subject()!" (updated)="updateVerification($event)" />
             <app-operation kind="subject" [subjectId]="subject()!.id" />
           }
@@ -41,45 +39,54 @@ import { mockSections } from '../../shared/learning-cards/learning-mock-data';
 export class SectionsView implements OnInit, OnDestroy {
   private readonly api = inject(AotrApi);
   private readonly route = inject(ActivatedRoute);
-  readonly code = this.route.snapshot.paramMap.get('pathCode') || '';
-  private readonly id = this.route.snapshot.paramMap.get('subjectId') || '';
+  protected readonly code = signal('');
+  private id = '';
   protected readonly subject = signal<SubjectResponse | null>(null);
   protected readonly sections = signal<SectionResponse[]>([]);
-  // Display-only sample sections; never use these flags as server proof.
-  protected readonly mockData: Section[] = mockSections;
   protected learningSections(): Section[] {
-    if (this.preview()) return this.mockData.filter(section => this.id === 'preview-ai-systems'
-      ? section.id.startsWith('preview-ai-') : !section.id.startsWith('preview-ai-'));
     const current = this.subject();
     if (!current) return [];
-    const actual = toLearningPath({ id: current.pathId, code: this.code, displayName: this.code },
+    return toLearningPath({ id: current.pathId, code: this.code(), displayName: this.code() },
       [current], this.sections(), []).subjects[0].sections;
-    return this.code.toUpperCase() === 'AI' && !actual.length ? this.mockData.filter(section =>
-      this.id === 'preview-ai-systems' ? section.id.startsWith('preview-ai-') : !section.id.startsWith('preview-ai-')) : actual;
   }
   protected readonly loading = signal(true);
   protected readonly error = signal('');
-  protected readonly preview = signal(false);
+  private routeRequest?: Subscription;
   private request?: Subscription;
   private sectionRequest?: Subscription;
   ngOnInit(): void {
+    this.routeRequest = this.route.paramMap.subscribe(params => {
+      this.code.set(params.get('pathCode') ?? '');
+      this.id = params.get('subjectId') ?? '';
+      this.load();
+    });
+  }
+  private load(): void {
+    this.request?.unsubscribe();
+    this.sectionRequest?.unsubscribe();
+    this.subject.set(null);
+    this.sections.set([]);
+    this.error.set('');
+    this.loading.set(true);
+    if (!this.code() || !this.id) { this.loading.set(false); return; }
     this.request = forkJoin({ paths: this.api.paths(), subjects: this.api.subjects() }).subscribe({
       next: ({ paths, subjects }) => {
-        const sample = !paths.length && !subjects.length;
-        this.preview.set(sample);
-        const path: PathResponse | undefined = (paths.length ? paths : previewPaths).find(item => item.code === this.code);
-        const availableSubjects = subjects.length ? subjects : previewSubjects.map(subject => ({ ...subject, pathId: path?.id ?? subject.pathId }));
-        this.subject.set(availableSubjects.find(item => item.id === this.id && item.pathId === path?.id) ?? null);
-        if (!sample && this.subject()) this.sectionRequest = this.api.sections(this.id).subscribe({
-          next: values => this.sections.set(values.sort((a, b) => (a.orderIndex ?? a.sectionOrder) - (b.orderIndex ?? b.sectionOrder))),
-          error: error => this.error.set(failureMessage(error)),
+        const path = paths.find(item => item.code === this.code());
+        this.subject.set(subjects.find(item => item.id === this.id && item.pathId === path?.id && item.pathPlacement !== 'OUTSIDE') ?? null);
+        if (!this.subject()) { this.loading.set(false); return; }
+        this.sectionRequest = this.api.sections(this.id).subscribe({
+          next: values => {
+            this.sections.set(values.filter(item => item.subjectId === this.id)
+              .sort((a, b) => (a.orderIndex ?? a.sectionOrder) - (b.orderIndex ?? b.sectionOrder)));
+            this.loading.set(false);
+          },
+          error: error => { this.error.set(failureMessage(error)); this.loading.set(false); },
         });
       },
       error: error => { this.error.set(failureMessage(error)); this.loading.set(false); },
-      complete: () => this.loading.set(false),
     });
   }
-  ngOnDestroy(): void { this.request?.unsubscribe(); this.sectionRequest?.unsubscribe(); }
+  ngOnDestroy(): void { this.routeRequest?.unsubscribe(); this.request?.unsubscribe(); this.sectionRequest?.unsubscribe(); }
   protected updateVerification(value: SubjectResponse): void {
     if (value.id !== this.subject()?.id) return;
     const existing = this.subject()!;

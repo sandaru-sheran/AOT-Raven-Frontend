@@ -44,7 +44,7 @@ export class AotrApi {
   updatePreferences(request: { executionMode: string; speechRecognition?: string }) { return this.call(this.http.put<void>(`${this.base}/prefs`, request)); }
   updateCurrency(currency: string) { return this.call(this.http.put<void>(`${this.base}/prefs/currency`, { currency })); }
   updateInputMode(inputMode: string) { return this.call(this.http.put<void>(`${this.base}/prefs/input-mode`, { inputMode })); }
-  updateAiConfig(request: { apiKey: string | null; baseUrl: string | null; providerType: string | null; executionMode: string }) { return this.call(this.http.put<void>(`${this.base}/prefs/ai-config`, request)); }
+  updateAiConfig(request: { apiKey?: string | null; baseUrl: string | null; providerType: string | null; executionMode: string }) { return this.call(this.http.put<void>(`${this.base}/prefs/ai-config`, request)); }
   testAiConfig(request: { providerType: string; baseUrl: string; apiKey: string }) { return this.call(this.http.post<void>(`${this.base}/prefs/ai-config/test`, request)); }
   exportPrompt(request: PromptExportRequest) {
     return this.call(this.http.post<PromptExportResponse>(`${this.base}/prompts/export`, request));

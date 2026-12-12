@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { forkJoin, map, of, catchError, Observable } from 'rxjs';
+import { forkJoin, map, Observable, tap } from 'rxjs';
 import { AotrApi } from '../api/aotr-api';
 import { EncounterResponse } from '../../shared/models/api.models';
 
@@ -9,9 +9,7 @@ export class EncounterLockdownService {
   readonly active = signal<EncounterResponse | null>(null);
 
   refresh(): Observable<boolean> {
-    const api = this.api as AotrApi & { preferences?: () => Observable<{ encounterPreference?: string }> };
-    if (typeof api.preferences !== 'function') return of(false);
-    return forkJoin({ preferences: api.preferences(), skills: this.api.verifiedSkills(), encounters: this.api.dueEncounters() }).pipe(
+    return forkJoin({ preferences: this.api.preferences(), skills: this.api.verifiedSkills(), encounters: this.api.dueEncounters() }).pipe(
       map(({ preferences, skills, encounters }) => {
         const eligible = preferences.encounterPreference !== 'BLOCKED' &&
           skills.some(skill => skill.verified && !skill.lockedBaseline);
@@ -19,7 +17,7 @@ export class EncounterLockdownService {
         this.active.set(encounter);
         return !!encounter;
       }),
-      catchError(() => { this.active.set(null); return of(false); }),
+      tap({ error: () => this.active.set(null) }),
     );
   }
 
